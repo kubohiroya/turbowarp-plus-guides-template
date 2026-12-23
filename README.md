@@ -40,6 +40,12 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 - 入門、Git、バイブコーディング、紙芝居制作など独自の単元形式や演習を持つ講座では、アプリ準備・図版表示・上位目次など互換性のある部分のみを利用します。台本ページにも目次を付ける場合は includeScripts、実 AI 実習への対応には realAI を有効にします。
 - 依存先をコミットと lockfile で固定し、更新時には講座ごとに再生成し、作品、用語、図版、リンクとビルド記録の差分を確認します。
 
+## 共通ヘッダと上位目次
+
+目次を付けるすべてのページに、TurboWarp Plus 共通のヘッダと、「全講座一覧」から始まる上位目次が入ります。ヘッダは [turbowarp-plus-site-header](https://github.com/kubohiroya/turbowarp-plus-site-header) の公開版を読み込むので、メニューの変更に教材の再生成は不要です。JavaScript が動かない環境では、代わりに「TurboWarp Plus」へのリンクを表示します。講座が自分で `<turbowarp-plus-header>` を置いたページには追加しません。
+
+上位目次の先頭にあった「TurboWarp Plus プロジェクト」はヘッダのロゴに置き換わりました。これを確認するテストが講座側にある場合は、更新時に合わせて直してください。
+
 ## とびだすガイド
 
 操作を説明する発話に `point` を指定します。例として `point: code.workspace` はコード領域を、`point: {block: puraSend}` は練習用スプライトの送信ブロックを指します。台詞のない場面に矢印は出ません。
