@@ -1,0 +1,11 @@
+{
+  "name": "pura-course",
+  "private": true,
+  "scripts": {
+    "build": "pura-guides prepare && pura-guides build"
+  },
+  "dependencies": {
+    "@kubohiroya/turbowarp-kamishibai-app": "4.0.124",
+    "@kubohiroya/turbowarp-plus-guides-template": "0.1.0"
+  }
+}

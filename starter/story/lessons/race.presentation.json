@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "id": "race",
+  "goal": "到着順を予想する",
+  "part": "待ち時間",
+  "term": "繰り返し",
+  "definition": "同じ命令のまとまりを何度も実行すること。",
+  "practice": "Bの待ち時間だけを変える。",
+  "question": "同じ歩数でも到着に差がつくのはなぜ？",
+  "rubric": "一歩ごとの待ち時間と歩数で説明できる。",
+  "project": "talk-lessons/race.sb3"
+}
