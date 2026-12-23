@@ -1,6 +1,6 @@
 {
   "name": "@kubohiroya/turbowarp-plus-guides-template",
-  "version": "0.2.2",
+  "version": "0.3.0",
   "type": "module",
   "license": "MPL-2.0",
   "repository": {"type": "git", "url": "git+https://github.com/kubohiroya/turbowarp-plus-guides-template.git"},
