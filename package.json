@@ -1,9 +1,9 @@
 {
   "name": "@kubohiroya/turbowarp-plus-guides-template",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "type": "module",
   "license": "MPL-2.0",
-  "repository": "github:kubohiroya/turbowarp-plus-guides-template",
+  "repository": {"type": "git", "url": "git+https://github.com/kubohiroya/turbowarp-plus-guides-template.git"},
   "engines": {"node": ">=24"},
   "bin": {"pura-guides": "cli.mjs"},
   "files": ["cli.mjs", "src", "assets", "starter", "COURSES.md", "NOTICE.md", "LICENSE.MPL-2.0"],
