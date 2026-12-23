@@ -1,0 +1,23 @@
+{
+  "schema": 1,
+  "items": [
+    {
+      "id":"same-rule", "version":1, "lesson":"refactoring-duplicate", "anchor":"question",
+      "type":"single", "difficulty":"基礎", "minutes":1,
+      "prompt":"時計を取る処理も星とまとめる？",
+      "options":[
+        {"id":"merge","label":"形が似ているのでまとめる","feedback":"時計の時間だけを変えたいとき、星の得点まで変わらないかな？"},
+        {"id":"keep","label":"別のルールなので分ける","feedback":"変える理由に注目できたね。"}
+      ],
+      "answer":["keep"], "hints":["時計を取ると何が増えるかな？","星の点数だけを変える場面を考えよう。"],
+      "retry":"変更したい値に注目しよう。", "explanation":"形が同じでも、得点と時間は別々に変更できると直しやすいね。"
+    },
+    {
+      "id":"new-rule", "version":1, "lesson":"refactoring-duplicate", "anchor":"practice-3",
+      "type":"task", "difficulty":"発展", "minutes":8,
+      "prompt":"別の練習作品から、まとめる処理と残す処理を自分で選んで直そう。",
+      "record":"コピーで試し、候補を選んだ理由、変更した箇所、同じ入力での変更前後の結果を説明しよう。",
+      "rubric":"同時に変更する理由を示し、一つの定義を複数箇所から呼び出し、残した処理も含めて動きが変わらないことを確かめたか。"
+    }
+  ]
+}

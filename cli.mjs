@@ -39,6 +39,15 @@ if(command==='init'){
     const course=JSON.parse(await readFile(file,'utf8'));
     course.id=target;
     await writeFile(file,JSON.stringify(course,null,2)+'\n');
+} else if(command==='quiz'){
+    const {loadActivities}=await import('./src/activity-source.mjs');
+    const {withChoices}=await import('./src/activity-scenes.mjs');
+    const {readCourse:readSpecialist}=await import('./src/specialist-dsl.mjs');
+    const {lessons}=await (option==='--specialist'?readSpecialist:readCourse)(root);
+    const lesson=lessons.find(l=>l.entry.id===target);
+    const questions=(await loadActivities(root,lessons)).filter(q=>q.lesson===target && q.type==='single');
+    if(!lesson||!questions.length) throw Error('Specify a lesson with a single-choice question');
+    process.stdout.write(JSON.stringify(withChoices(lesson.document,questions),null,2)+'\n');
 } else if(command==='prepare'){
     await import('./src/prepare.mjs');
 } else if(command==='build'){
@@ -47,4 +56,4 @@ if(command==='init'){
     await buildDslLessons();
     const {render}=await import('./src/pages.mjs');
     await render(root,course,lessons);
-} else throw Error('Use init, prepare or build');
+} else throw Error('Use init, quiz, prepare or build');

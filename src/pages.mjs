@@ -1,3 +1,4 @@
+import {activityPage} from './activity-page.mjs';
 // SPDX-License-Identifier: MPL-2.0
 import {mkdir,readFile,writeFile,copyFile,access} from 'node:fs/promises';
 import {join,dirname} from 'node:path';
@@ -77,13 +78,14 @@ export async function render(root,course,lessons){
     const partsNav='<nav>'+parts.map((part,i)=>`<a href="#p${i+1}">${esc(part)}</a>`).join('　')+'</nav>';
     const instructions='<p>「単元を開く」でPlus Editorの会話と実習コードが開きます。拡張の提供元を確認し、信頼できる場合だけ実行してください。ステージをクリックして会話を進め、図はクリックで拡大、Escで閉じます。実習では右上の「ステージ」に切り替え、コードの左上にある「実習スタートを送る」をクリックします。「チャット」で会話に戻れます。緑の旗で会話をやり直せます。結果だけを大きく見るには、単元の説明から実習のみの作品を開きます。</p>';
     const chapter=i=>'chapter-'+num(i);
+    const activities=await activityPage(root,lessons);
     const cards=lessons.map(({manifest:m},i)=>{
         const u=units[i];
         const transcript=m.sections.map(s=>`<h3>${esc(s.title)}</h3><ol>${s.steps.map(t=>`<li><strong>${t.actor==='pura'?'プラ':'モコ'}</strong>　${esc(t.text)}</li>`).join('')}</ol>`).join('');
         return `<article id="${chapter(i)}"><h2>${num(i)}　${esc(u.title)}</h2>
         <a data-project="${u.project}" href="${u.launchHref}" target="_blank" rel="noopener">${esc(u.title)}を開いて始める ↗</a>
         <dl><dt>開始条件</dt><dd>${esc(m.requires||'自分の作品を保存してから単元専用の作品を開く。')}</dd><dt>実習</dt><dd>${esc(m.practice)}</dd><dt>終了条件</dt><dd>${esc(m.rubric)}</dd><dt>確認の問い</dt><dd>${esc(m.question)}</dd></dl>
-        <details><summary>会話を読む</summary>${transcript}</details>
+        ${activities.render(u.id)}<details><summary>会話を読む</summary>${transcript}</details>
         <details><summary>この教材を別の方法で使う</summary><a download href="${u.project}">会話付き作品</a> ・ <a href="${u.script}">台本</a> ・ <a download href="../${m.project}">実習のみ（緑の旗）</a></details>
         <nav class="unit-flow">${i?'<a href="#'+chapter(i-1)+'">← 前の単元</a>':''}<a href="#diagram-index">図解目次に戻る</a>${m.page?'<a href="../'+m.page+'">実験手順・解答例</a>':''}${i+1<units.length?'<a href="#'+chapter(i+1)+'">次の単元 →</a>':'<a href="../index.html">講座トップへ</a>'}</nav></article>`;
     });
@@ -99,6 +101,6 @@ export async function render(root,course,lessons){
     await addGuideNavigation(root,course.id);
     const hashes=async files=>Object.fromEntries(await Promise.all(files.map(async p=>[p,createHash('sha256').update(await readFile(join(root,p))).digest('hex')])));
     await put('talk-lessons/build-manifest.json',{version:1,course:course.id,lessons:units.length,
-        sources:await hashes(['story/course.json',...lessons.flatMap(({entry})=>['story/'+entry.source,'story/'+entry.presentation])]),
+        sources:await hashes(['story/course.json',...activities.sources,...lessons.flatMap(({entry})=>['story/'+entry.source,'story/'+entry.presentation])]),
         files:await hashes(['docs/index.html',...pages.map(x=>'docs/'+x.href),...units.map(u=>'docs/talk-lessons/'+u.file)])});
 }
