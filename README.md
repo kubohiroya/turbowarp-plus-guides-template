@@ -7,7 +7,7 @@ Node.js 24 以上。既存講座に依存せず、新しい専門講座の目次
 雛形の実習ではAとBの待ち時間を変えます。生成先はテンプレートとは別のフォルダーです。既存フォルダーには上書きしません。
 
 ```sh
-npx --yes @kubohiroya/turbowarp-plus-guides-template@0.2.1 init my-course
+npx --yes @kubohiroya/turbowarp-plus-guides-template@0.2.2 init my-course
 cd my-course
 npm install
 npm run build
@@ -47,3 +47,11 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 独自の生成器では、SB3 の書き出し前に `src/popout.mjs` の `installPopout(project, lessons, bindings, navigation?)` を呼びます。bindings は単元 ID から練習用スプライトの `{name, prefix}` への Map です。通し版では各単元に対応する実際のブロック ID の接頭辞を使います。単元の案内が空、対象が不明、スプライト名が重複、ブロックや入力が欠落している場合は生成を停止します。
 
 初回はオンです。同じタブで学習者がオフにした選択は Workbench が保持します。
+
+## npm への正式公開
+
+npm の Trusted Publisher にこのリポジトリの `release.yml` を登録します。
+パッケージ、ロックファイル、starter の依存バージョンと上の使用例を更新し、
+テストに通った PR を件名 `release(npm): X.Y.Z` で main にマージします。
+件名のバージョンと package.json が一致したときだけ、GitHub Actions が
+テストを再実行し、OIDC で出所証明付きの公開を行います。npm トークンは不要です。
