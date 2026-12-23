@@ -205,46 +205,8 @@ function board() {
     return strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#eef2fb"/><rect width="480" height="68" fill="#343c78"/><text x="18" y="340" font-family="sans-serif" font-size="12" fill="#343c78">ステージをクリックして進む　Space で一時停止・再生</text></svg>');
 }
 const blankCostume = strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>');
-export const guideTargets = new Set([
-    'editor.fileMenu',
-    'editor.editMenu',
-    'editor.codeMenu',
-    'editor.logo',
-    'editor.projectTitle',
-    'editor.runView',
-    'editor.stage',
-    'editor.runMenu',
-    'editor.displayMenu',
-    'editor.sourceTab',
-    'palette.events',
-    'palette.guide',
-    'tutorial.references',
-    'tutorial.notes',
-    'tutorial.toggle',
-    'editor.pair',
-    'editor.account',
-    'editor.greenFlag',
-    'sprite.list',
-    'sprite.search',
-    'drawer.projectFolder',
-    'drawer.gitHistory',
-    'drawer.agents',
-    'project.search',
-    'panel.layout',
-    'panel.code',
-    'panel.functions',
-    'panel.calls',
-    'panel.costumes',
-    'panel.sounds',
-    'panel.variables',
-    'panel.messages',
-    'palette.categories',
-    'palette.variables',
-    'palette.menu',
-    'code.find',
-    'code.workspace',
-    'code.zoom'
-]);
+import {installPopout} from './popout.mjs';
+export {guideTargets} from './popout.mjs';
 export async function buildDslLessons() {
     const { course, lessons } = await readCourse(root);
     const storyRoot = path.join(root, 'story'), output = path.join(root, 'docs/work');
@@ -388,6 +350,7 @@ export async function buildDslLessons() {
         });
         const built = unzipSync(result.bytes), builtProject = JSON.parse(strFromU8(built['project.json']));
         builtProject.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4.application.startup = 'story';
+        installPopout(builtProject, job.lessons, new Map([[job.name, {name: practiceName, prefix: ''}]]));
         bindRuntime(builtProject, playback);
         built['project.json'] = strToU8(JSON.stringify(builtProject));
         const hat = Object.values(builtProject.targets[0].blocks).find((b)=>b.opcode.endsWith('__embeddedYamlRoot'));

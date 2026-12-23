@@ -7,7 +7,7 @@ Node.js 24 以上。既存講座に依存せず、新しい専門講座の目次
 雛形の実習ではAとBの待ち時間を変えます。生成先はテンプレートとは別のフォルダーです。既存フォルダーには上書きしません。
 
 ```sh
-npx --yes @kubohiroya/turbowarp-plus-guides-template@0.2.0 init my-course
+npx --yes @kubohiroya/turbowarp-plus-guides-template@0.2.1 init my-course
 cd my-course
 npm install
 npm run build
@@ -39,3 +39,11 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 - 専門講座の共通形式では specialist-dsl、specialist-assets、specialist-pages が単元の読込・素材・ページ生成を担当します。用語集生成は講座の scripts/ を参照します。
 - 入門、Git、バイブコーディング、紙芝居制作など独自の単元形式や演習を持つ講座では、アプリ準備・図版表示・上位目次など互換性のある部分のみを利用します。台本ページにも目次を付ける場合は includeScripts、実 AI 実習への対応には realAI を有効にします。
 - 依存先をコミットと lockfile で固定し、更新時には講座ごとに再生成し、作品、用語、図版、リンクとビルド記録の差分を確認します。
+
+## とびだすガイド
+
+操作を説明する発話に `point` を指定します。例として `point: code.workspace` はコード領域を、`point: {block: puraSend}` は練習用スプライトの送信ブロックを指します。台詞のない場面に矢印は出ません。
+
+独自の生成器では、SB3 の書き出し前に `src/popout.mjs` の `installPopout(project, lessons, bindings, navigation?)` を呼びます。bindings は単元 ID から練習用スプライトの `{name, prefix}` への Map です。通し版では各単元に対応する実際のブロック ID の接頭辞を使います。単元の案内が空、対象が不明、スプライト名が重複、ブロックや入力が欠落している場合は生成を停止します。
+
+初回はオンです。同じタブで学習者がオフにした選択は Workbench が保持します。
