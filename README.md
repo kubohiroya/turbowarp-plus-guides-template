@@ -7,7 +7,7 @@ Node.js 24 以上。既存講座に依存せず、新しい専門講座の目次
 雛形の実習ではAとBの待ち時間を変えます。生成先はテンプレートとは別のフォルダーです。既存フォルダーには上書きしません。
 
 ```sh
-npx --yes @kubohiroya/turbowarp-plus-guides-template@0.3.1 init my-course
+npx --yes @kubohiroya/turbowarp-plus-guides-template@0.4.0 init my-course
 cd my-course
 npm install
 npm run build
@@ -123,4 +123,4 @@ npm run build
 
 `view` は auto / array、`tab` は values / events / stats、注目箇所は1始まりの区間または read / write / swap / insert / delete / compare です。記録や消去の指定は許可しません。対象と名前を検証し、feature末尾からpracticeへ進む選択肢をビルド時に挿入します。観察例は自己完結した単一の台本です。
 
-ボタン連携には Kamishibai App #1465 と sprite-panes #61 が入った版が必要です。スターターの App 4.0.124 では手順で進めます。新版を採用するときは講座の App 依存と app-release.json を対応する同じ正式版に更新します。開発中のランタイムを既存の正式版URLで配布しないでください。
+スターターは Kamishibai App 4.0.125 を使用します。観察ボタンを使うには sprite-panes 0.18.0 以降を組み込んだ TurboWarp Plus Editor が必要です。ボタンで開けない環境でも、台本に記載した手順で観察を続けられます。
