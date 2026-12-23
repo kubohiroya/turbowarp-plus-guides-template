@@ -9,7 +9,12 @@ import {buildTalkAssets} from './src/build-talk-assets.mjs';
 import {buildDslLessons} from './src/build-dsl-lessons.mjs';
 const root=process.cwd();
 const [command='build',target,option]=process.argv.slice(2);
-if(command==='init'){
+if(command==='inspector'){
+    if(!['ja','en'].includes(option)) throw Error('inspector <new-course-id> ja|en');
+    execFileSync(process.execPath,[fileURLToPath(import.meta.url),'init',target||'']);
+    const {createInspectionCourse}=await import('./src/inspection.mjs');
+    await createInspectionCourse(target,option);
+} else if(command==='init'){
     if(!target || !/^[a-z][a-z0-9-]*$/.test(target)) throw Error('init <course-id>');
     let dependency;
     if(option==='--local'){
@@ -56,4 +61,4 @@ if(command==='init'){
     await buildDslLessons();
     const {render}=await import('./src/pages.mjs');
     await render(root,course,lessons);
-} else throw Error('Use init, quiz, prepare or build');
+} else throw Error('Use init, inspector, quiz, prepare or build');
