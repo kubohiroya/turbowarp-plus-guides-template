@@ -25,4 +25,4 @@ jobs:
           test "$(git log -1 --format=%s)" = "release(npm): $version"
       - run: npm ci --ignore-scripts
       - run: npm test
-      - run: npm publish --access public --provenance --ignore-scripts
+      - run: npm publish --access public --provenance --ignore-scripts --loglevel=verbose
