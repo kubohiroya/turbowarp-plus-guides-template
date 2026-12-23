@@ -55,3 +55,25 @@ npm の Trusted Publisher にこのリポジトリの `release.yml` を登録し
 テストに通った PR を件名 `release(npm): X.Y.Z` で main にマージします。
 件名のバージョンと package.json が一致したときだけ、GitHub Actions が
 テストを再実行し、OIDC で出所証明付きの公開を行います。npm トークンは不要です。
+
+## 任意の確認問題と実習（試行版）
+
+講座の `story/activities.json` に schema 1 と items を記載します。ファイルがなければ旧ページのままです。専門講座と標準のページ生成で、単元カードの「自分で試す」から問題を開けます。回答はその場で確認し、ページを閉じると消えます。解答は教材に含まれるので、成績認定には使いません。
+
+[リファクタリング講座の第4単元の例](src/examples/refactoring.json) は、先に複製した講座で試してください。単元ID・発話アンカーは各講座のものに合わせます。既存の確認票や応用課題をそのまま使う場合、同じ内容の再入力は不要です。
+
+- 共通の必須項目は id（講座内で一意）、version（正整数）、lesson、anchor、type、prompt、difficulty（基礎・標準・発展）、minutes。hints と terms は任意の文字列配列です。すべて任意参加です。
+- single と multiple は options に id・label・feedback、answer に正答IDの配列を書きます。order は options と、先行・後続のID対の配列 before を指定します。number は数値の answer、絶対誤差 tolerance、単位 unit を指定します。各形式に retry と explanation を記載します。
+- task は record（記録するもの）と rubric（評価の観点）を記載します。旧確認票の問いや transfer-checks の task を prompt に、record を記録欄に移し、別途観点を定めます。自動採点は行いません。
+
+### 会話内の単一選択を試す
+
+講座のルートで以下を実行します。標準形式の場合は --specialist を省きます。
+
+```sh
+pura-guides quiz refactoring-duplicate --specialist > story/lessons/trial.k4.yml
+```
+
+生成先は元台本と同じディレクトリの別名にし、素材の相対パスを維持してください。台本は指定発話の直前に DSL 4 の choice を挿入します。誤答時は助言を表示して再挑戦し、正解またはスキップで元の会話に戻ります。既存の問いと重なる場合は教材側で発話位置を調整してください。標準の配布SB3は書き換えません。4場面の編集用原本と分岐を含む試作用台本は区別します。
+
+Webと紙芝居の分岐生成は同じ判定関数を使います。ブラウザー内で独立に利用できるため、新たなランタイム依存はありません。
