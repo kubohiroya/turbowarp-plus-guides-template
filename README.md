@@ -7,18 +7,13 @@ Node.js 24 以上。既存講座に依存せず、新しい専門講座の目次
 雛形の実習ではAとBの待ち時間を変えます。生成先はテンプレートとは別のフォルダーです。既存フォルダーには上書きしません。
 
 ```sh
-git clone https://github.com/kubohiroya/turbowarp-plus-guides-template.git
-cd turbowarp-plus-guides-template
-npm ci
-npm test
-cd ..
-node turbowarp-plus-guides-template/cli.mjs init my-course
+npx --yes @kubohiroya/turbowarp-plus-guides-template@0.2.0 init my-course
 cd my-course
 npm install
 npm run build
 ```
 
-作成時のテンプレートのコミットをGitHubのアーカイブURLで固定します。生成した講座は単独で管理でき、package-lock.json もコミットしておけば次回から npm ci で再現できます。公開済み講座のテンプレートは自動更新されません。
+npm から実行すると、生成した講座の依存先は使用したテンプレートのバージョンに固定されます。Git チェックアウトから直接実行した場合は、そのコミットのアーカイブ URL に固定します。生成した講座は単独で管理でき、package-lock.json もコミットしておけば次回から npm ci で再現できます。公開済み講座のテンプレートは自動更新されません。
 
 特定の版を指定する場合は `init my-course <40桁のコミットSHA>`、手元の変更を試す場合は `init my-course --local` を使います。後者のみローカルの相対パスを使うため、講座を別の環境に移す前に依存先を固定してください。
 

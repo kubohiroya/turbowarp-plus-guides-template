@@ -14,6 +14,9 @@ if(command==='init'){
     let dependency;
     if(option==='--local'){
         dependency='file:'+relative(target,import.meta.dirname).split('\\').join('/');
+    }else if(!option && !existsSync(join(import.meta.dirname,'.git'))){
+        const manifest=JSON.parse(await readFile(new URL('./package.json',import.meta.url),'utf8'));
+        dependency=manifest.version;
     }else{
         let revision=option;
         if(!revision && existsSync(join(import.meta.dirname,'.git'))){
