@@ -51,6 +51,7 @@ test('every navigated page carries one family header, outside its main content',
         assert.match(html,/family-only[^>]*><a href="https:\/\/kubohiroya\.github\.io\/turbowarp-plus-packages\/"/,name);
         // The breadcrumb starts at the list of courses.
         const trail = html.match(/data-guide-up[^>]*>(.*?)<\/div>/s)[1];
+        assert.doesNotMatch(trail,/specialists\.html|専門講座一覧/);
         assert.ok(trail.startsWith('<a href="https://kubohiroya.github.io/turbowarp-plus-packages/courses.html">全講座一覧</a>'),name);
     }
     assert.match(await readFile(page('titled.html'),'utf8'),/<\/title><turbowarp-plus-header.*<\/script><header><h1>/);
