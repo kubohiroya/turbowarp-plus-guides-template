@@ -38,10 +38,11 @@ function withFamilyHeader(html) {
     const clean = html.replace(oldFamilyHeader, '');
     // A course that already places the header itself keeps its own.
     if (clean.includes('<turbowarp-plus-header')) return clean;
-    // Some pages leave out <body>; there the header goes before the first content.
+    // Some pages leave out <body>; there it goes before the first content, which can be
+    // the page's own <header> rather than <main>.
     const body = clean.match(/<body\b[^>]*>/);
     if (body) return clean.replace(body[0], () => body[0] + familyHeader);
-    return clean.replace(/<main\b[^>]*>/, tag => familyHeader + tag);
+    return clean.replace(/<(?:header|nav|main)\b[^>]*>/, tag => familyHeader + tag);
 }
 
 export async function addGuideNavigation(root, course, {includeScripts = false, realAI = false} = {}) {
