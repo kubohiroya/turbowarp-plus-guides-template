@@ -58,9 +58,9 @@ test('optional source, escaped HTML, deterministic page and duplicate keys',asyn
     const file=join(root,'story/activities.json');
     assert.deepEqual(await loadActivities(root,lessons),[]);
     await writeFile(file,JSON.stringify(fixture).replace(q.prompt,'</script><img src=x>'));
-    const page=await activityPage(root,lessons);
+    const page=await activityPage(root,lessons,{id:'demo',version:1});
     assert.doesNotMatch(page.render(q.lesson),/<img/);
-    assert.equal(page.render(q.lesson),(await activityPage(root,lessons)).render(q.lesson));
+    assert.equal(page.render(q.lesson),(await activityPage(root,lessons,{id:'demo',version:1})).render(q.lesson));
     await writeFile(file,'{"schema":1,"schema":1,"items":[]}');
     await assert.rejects(loadActivities(root,lessons),/unique/);
 });
@@ -77,4 +77,19 @@ test('inserted choices return to the original anchor, leaving source intact', as
     assert.deepEqual(Object.keys(original.scenes),['motivation','feature','practice','more']);
     assert.throws(()=>withChoices(original,[question,question]),/Two choices/);
     assert.throws(()=>withChoices(original,[q]),/Unknown anchor/);
+});
+
+import {mergeRecords} from '../src/activity-records.mjs';
+test('records are additive, deduplicated and reject cross-version and private fields',()=>{
+    const scope={course:'demo',lesson:q.lesson,revision:'abc',items:[{...q,hints:2},{...task,hints:0}]};
+    const packet={schema:1,course:'demo',lesson:q.lesson,revision:'abc',events:[]};
+    const row={activity:q.id,id:'f'.repeat(32),at:12,version:1,kind:'retry',hints:1};
+    const incoming={...packet,events:[row]};
+    const result=mergeRecords(scope,packet,incoming);
+    assert.deepEqual(mergeRecords(scope,result,incoming),result);
+    assert.equal(packet.events.length,0);
+    for(const patch of [{schema:0},{revision:'old'},{lesson:'other'},{course:'other'},{name:'private'},{events:[row,row]}])
+        assert.throws(()=>mergeRecords(scope,result,{...incoming,...patch}));
+    for(const patch of [{activity:'other'},{version:2},{kind:'teacher'},{answer:'text'},{hints:3},{at:13}])
+        assert.throws(()=>mergeRecords(scope,result,{...incoming,events:[{...row,...patch}]}));
 });
