@@ -252,6 +252,7 @@
           "text": "Bの「0.2秒待つ」を0.4秒にして、「実習スタートを送る」をクリックしてみよう。",
           "waitFor": "advance",
           "anchor": "practicePura",
+          "point": {"block": "puraSend"},
           "styles": [
             "pura"
           ]
