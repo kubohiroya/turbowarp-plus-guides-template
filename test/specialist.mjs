@@ -40,6 +40,7 @@ test('every navigated page carries one family header, outside its main content',
     const page = name => path.join(root,'docs',name);
     await writeFile(page('index.html'),'<!doctype html><title>a</title><main><h1>a</h1></main>');
     await writeFile(page('body.html'),'<!doctype html><body class="b"><main><h1>b</h1></main></body>');
+    await writeFile(page('titled.html'),'<!doctype html><title>c</title><header><h1>c</h1></header><main></main>');
     await writeFile(page('own.html'),'<body><turbowarp-plus-header></turbowarp-plus-header><main></main></body>');
     for (let i=0;i<2;i++) await addGuideNavigation(root,'sample');
     for (const name of ['index.html','body.html']) {
@@ -52,6 +53,7 @@ test('every navigated page carries one family header, outside its main content',
         const trail = html.match(/data-guide-up[^>]*>(.*?)<\/div>/s)[1];
         assert.ok(trail.startsWith('<a href="https://kubohiroya.github.io/turbowarp-plus-packages/courses.html">全講座一覧</a>'),name);
     }
+    assert.match(await readFile(page('titled.html'),'utf8'),/<\/title><turbowarp-plus-header.*<\/script><header><h1>/);
     assert.match(await readFile(page('body.html'),'utf8'),/<body class="b"><turbowarp-plus-header/);
     assert.equal((await readFile(page('own.html'),'utf8')).match(/<turbowarp-plus-header/g).length,1);
 });
