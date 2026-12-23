@@ -7,7 +7,7 @@ Node.js 24 以上。既存講座に依存せず、新しい専門講座の目次
 雛形の実習ではAとBの待ち時間を変えます。生成先はテンプレートとは別のフォルダーです。既存フォルダーには上書きしません。
 
 ```sh
-npx --yes @kubohiroya/turbowarp-plus-guides-template@0.4.1 init my-course
+npx --yes @kubohiroya/turbowarp-plus-guides-template@0.5.0 init my-course
 cd my-course
 npm install
 npm run build
