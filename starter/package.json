@@ -5,7 +5,7 @@
     "build": "pura-guides prepare && pura-guides build"
   },
   "dependencies": {
-    "@kubohiroya/turbowarp-kamishibai-app": "4.0.124",
-    "@kubohiroya/turbowarp-plus-guides-template": "0.3.1"
+    "@kubohiroya/turbowarp-kamishibai-app": "4.0.125",
+    "@kubohiroya/turbowarp-plus-guides-template": "0.4.0"
   }
 }
