@@ -6,6 +6,6 @@
   },
   "dependencies": {
     "@kubohiroya/turbowarp-kamishibai-app": "4.0.124",
-    "@kubohiroya/turbowarp-plus-guides-template": "0.2.2"
+    "@kubohiroya/turbowarp-plus-guides-template": "0.3.1"
   }
 }
