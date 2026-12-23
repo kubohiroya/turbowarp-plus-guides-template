@@ -32,3 +32,26 @@ test('script pages and real AI breadcrumbs are opt-in and idempotent',async t=>{
     assert.match(await readFile(pages[0],'utf8'),/単元の目次/);
     assert.equal((await readFile(pages[1],'utf8')).match(/data-guide-up/g).length,1);
 });
+
+test('every navigated page carries one family header, outside its main content',async t=>{
+    const root = await mkdtemp(path.join(tmpdir(),'guide-'));
+    t.after(()=>rm(root,{recursive:true,force:true}));
+    await mkdir(path.join(root,'docs'),{recursive:true});
+    const page = name => path.join(root,'docs',name);
+    await writeFile(page('index.html'),'<!doctype html><title>a</title><main><h1>a</h1></main>');
+    await writeFile(page('body.html'),'<!doctype html><body class="b"><main><h1>b</h1></main></body>');
+    await writeFile(page('own.html'),'<body><turbowarp-plus-header></turbowarp-plus-header><main></main></body>');
+    for (let i=0;i<2;i++) await addGuideNavigation(root,'sample');
+    for (const name of ['index.html','body.html']) {
+        const html = await readFile(page(name),'utf8');
+        assert.equal(html.match(/<turbowarp-plus-header/g).length,1,name);
+        assert.equal(html.match(/turbowarp-plus-site-header\/dist\/auto\.js/g).length,1,name);
+        assert.ok(html.indexOf('</turbowarp-plus-header>') < html.indexOf('<main'),name);
+        assert.match(html,/family-only[^>]*><a href="https:\/\/kubohiroya\.github\.io\/turbowarp-plus-packages\/"/,name);
+        // The breadcrumb starts at the list of courses.
+        const trail = html.match(/data-guide-up[^>]*>(.*?)<\/div>/s)[1];
+        assert.ok(trail.startsWith('<a href="https://kubohiroya.github.io/turbowarp-plus-packages/courses.html">全講座一覧</a>'),name);
+    }
+    assert.match(await readFile(page('body.html'),'utf8'),/<body class="b"><turbowarp-plus-header/);
+    assert.equal((await readFile(page('own.html'),'utf8')).match(/<turbowarp-plus-header/g).length,1);
+});
