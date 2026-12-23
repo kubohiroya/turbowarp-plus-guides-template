@@ -5,7 +5,7 @@ import {zipSync,strToU8} from 'fflate';
 const extension='kubohiroyastructureddata';
 // Build editable Scratch scripts, not a recorded trace. Only the X stack added
 // by installPractice starts the exercise in a combined lesson.
-export function exercise(binary, target, name) {
+export function exercise(binary, target, name, {prepared=false,key=9}={}) {
     const blocks={}, variables={};
     let serial=0;
     const data=op=>extension+'_'+op;
@@ -39,9 +39,10 @@ export function exercise(binary, target, name) {
     const path=index=>node('operator_join',{STRING1:'$[',STRING2:node('operator_join',{STRING1:index,STRING2:']'})});
     const read=i=>node(data('getTextAtPath'),{NAME:name,PATH:path(i)});
     const v=variable;
-    const init=node(data('parseJson'),{NAME:name,TEXT:binary?'[1,3,5,7,9,11,13,15]':'[3,1,3,2]'});
+    if(prepared&&!binary) throw Error('Only search uses a preloaded array');
+    const init=node(data('parseJson'),{NAME:name,TEXT:prepared?'[1,3,5,7,9]':binary?'[1,3,5,7,9,11,13,15]':'[3,1,3,2]'});
     const steps=binary?[
-        set('key',9),set('lo',0),set('hi',7),set('result',-1),
+        set('key',key),set('lo',0),set('hi',prepared?4:7),set('result',-1),
         node('control_repeat_until',{
             CONDITION:compare('or',compare('gt',v('lo'),v('hi')),compare('gt',v('result'),-1)),
             SUBSTACK:chain(
@@ -63,7 +64,11 @@ export function exercise(binary, target, name) {
             set('end',math('subtract',v('end'),1)))}),
         set('result',node(data('toJson'),{NAME:name}))
     ];
-    const hat=chain(node('event_whenflagclicked'),init,...steps);
+    const hat=chain(node('event_whenflagclicked'),init,...(prepared?[]:steps));
+    if(prepared){
+        const run=chain(node('event_whenkeypressed',{}, {KEY_OPTION:['x',null]}),...steps);
+        Object.assign(blocks[run.id],{x:28,y:154,topLevel:true});
+    }
     Object.assign(blocks[hat.id],{x:28,y:18,topLevel:true});
     const svg=strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>');
     const id=createHash('md5').update(svg).digest('hex');

@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "id": "bubble-sort",
+  "language": "ja",
+  "project": "talk-lessons/bubble-sort.sb3",
+  "part": "バブルソート",
+  "term": "バブルソート",
+  "definition": "左から隣同士を比べて、左が大きいときだけ交換しよう。",
+  "goal": "隣同士を6回比べても、交換はなぜ3回？ 同じ値が並んだときにも注目しよう。",
+  "practice": "自分で「記録開始」を押してから、実習の「x キーが押されたとき」の山をクリック。終わったら「記録終了」を押そう。",
+  "question": "3, 1, 3, 2 を小さい順に並べるよ。最初に交換するのはどの二つ？",
+  "rubric": "隣同士を6回比べても、交換はなぜ3回？ 同じ値が並んだときにも注目しよう。",
+  "expected": {
+    "read": 13,
+    "write": 1,
+    "swap": 3,
+    "result": [
+      1,
+      2,
+      3,
+      3
+    ]
+  },
+  "inspection": {
+    "target": "実習",
+    "name": "数列",
+    "view": "array",
+    "tab": "values",
+    "focus": "swap"
+  }
+}
