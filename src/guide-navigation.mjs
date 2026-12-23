@@ -2,7 +2,6 @@
 import {glob, readFile, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 
-const guides = 'https://kubohiroya.github.io/turbowarp-plus-guides-intro/';
 const project = 'https://kubohiroya.github.io/turbowarp-plus-packages/';
 
 // Write ordinary links so a bookmarked page works without JavaScript or browser history.
@@ -16,9 +15,8 @@ function navigation(file, intro, realAI) {
         links.push(`<a${local} href="${url}">${title}</a>`);
     };
     add(project + 'courses.html', '全講座一覧');
-    if (!intro) add(guides + 'talk-lessons/specialists.html', '専門講座一覧');
     if (file !== 'index.html' && file !== 'talk-lessons/specialists.html') {
-        add(prefix + 'index.html', intro ? '入門講座トップ' : '講座トップ');
+        add(prefix + 'index.html', intro ? 'Plusエディター案内トップ' : '講座トップ');
     }
     if (file.startsWith('work/') || file === 'talk-lessons/environment.html' || (realAI && file === 'talk-lessons/real-ai.html')) {
         add(prefix + 'talk-lessons/index.html', '単元の目次');
@@ -48,6 +46,7 @@ function withFamilyHeader(html) {
 export async function addGuideNavigation(root, course, {includeScripts = false, realAI = false} = {}) {
     const docs = path.join(root, 'docs');
     for await (const file of glob('**/*.html', {cwd: docs, exclude: ['features/**']})) {
+        if (file === 'talk-lessons/specialists.html') continue; // legacy redirect, not a course page
         const filename = path.join(docs, file);
         const original = await readFile(filename, 'utf8');
         const clean = original.replace(/<div role="navigation" aria-label="上位の目次" data-guide-up[^>]*>.*?<\/div>/g, '');
