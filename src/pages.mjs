@@ -32,7 +32,7 @@ export async function render(root,course,lessons){
     const byId=new Map();
     const units=lessons.map(({manifest:m,entry},i)=>{
         const work='work/'+entry.id+'-4.0.sb3';
-        const launchHref='https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang=ja&amp;autoplay=1&amp;screen=editor&amp;project_url='+encodeURIComponent('https://kubohiroya.github.io/turbowarp-plus-guides-'+course.id+'/'+work);
+        const launchHref='https://kubohiroya.github.io/turbowarp-plus-editor/editor.html?lang='+(m.inspection&&m.language==='en'?'en':'ja')+'&amp;autoplay=1&amp;screen=editor&amp;project_url='+encodeURIComponent('https://kubohiroya.github.io/turbowarp-plus-guides-'+course.id+'/'+work);
         return {id:entry.id,number:i+1,title:m.title,topic:m.part,summary:m.summary,file:entry.id+'.json',project:'../'+work,script:'../work/'+entry.id+'.k4.yml',launchHref};
     });
     for(const [i,{manifest:m,document}] of lessons.entries()){
@@ -40,7 +40,10 @@ export async function render(root,course,lessons){
         const captions=[
             m.sequence||[m.question,m.practice,m.goal],
             [m.term,m.definition,m.goal],
-            ['会話を開いて、ステージをクリック','「実習スタートを送る」をクリック',m.practice],
+            m.inspection ? (m.language==='en'?
+                ['Predict and open the inspector','Choose the array and start recording',m.practice]:
+                ['予想して「観察を開く」を選ぶ','配列を選んで自分で記録を開始する',m.practice]):
+                ['会話を開いて、ステージをクリック','「実習スタートを送る」をクリック',m.practice],
             [m.question,m.definition,m.rubric]
         ];
         const diagrams=[];

@@ -2,7 +2,9 @@ import { drawingSize } from './cast-art.mjs';
 import assert from 'node:assert/strict';
 import { bindRuntime, runtimeReference } from './kamishibai-loader.mjs';
 import { createHash } from 'node:crypto';
-import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import {inspectionStory} from './inspection.mjs';
+import {tmpdir} from 'node:os';
+import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
@@ -320,34 +322,46 @@ export async function buildDslLessons() {
         project.meta.agent = 'Pura and Moko / editable tutorial DSL';
         files['project.json'] = strToU8(JSON.stringify(project));
         const sourceName = path.basename(job.sourcePath);
-        const result = await buildDsl4RuntimeComponent({
-            baseSb3Bytes: zip(files),
-            projectRoot: path.dirname(path.join(storyRoot, job.sourcePath)),
-            sourceManifest: {
-                formatVersion: 1,
-                mode: 'external',
-                sourceId: sourceName,
-                path: sourceName
-            },
-            sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
-                narrativeControlEnabled: true
-            }),
-            controlProfile: 'tutorial',
-            historyNavigationAvailable: true,
-            channel: 'bundled',
-            ...dsl4CliDefaultLimits,
-            featureFlags: {
-                dsl4Runtime: true,
-                dsl4AppShell: true,
-                dsl4BroadcastMessageAndWait: true,
-                dsl4NarrativeControl: true,
-                dsl4TurboWarpActionSurface: true,
-                dsl4SpeechAdvanceTypewriter: true
-            },
-            replaceExisting: true,
-            distributionProfile: 'source',
-            embeddedSourceDocuments: true
-        });
+        const composed = inspectionStory(job.lessons[0], project,
+            schema.$defs.choiceButton?.properties?.inspectData && runtime.includes('TW_INSPECT_DATA'));
+        const temporary = composed && await mkdtemp(path.join(tmpdir(), 'pura-inspect-'));
+        let result;
+        try {
+            if (temporary) {
+                job.source = composed;
+                await writeFile(path.join(temporary, sourceName), composed);
+            }
+            result = await buildDsl4RuntimeComponent({
+                baseSb3Bytes: zip(files),
+                projectRoot: temporary || path.dirname(path.join(storyRoot, job.sourcePath)),
+                sourceManifest: {
+                    formatVersion: 1,
+                    mode: 'external',
+                    sourceId: sourceName,
+                    path: sourceName
+                },
+                sourceFrontend: createDsl4ProductionSourceFrontend(schema, {
+                    narrativeControlEnabled: true
+                }),
+                controlProfile: 'tutorial',
+                historyNavigationAvailable: true,
+                channel: 'bundled',
+                ...dsl4CliDefaultLimits,
+                featureFlags: {
+                    dsl4Runtime: true,
+                    dsl4AppShell: true,
+                    dsl4BroadcastMessageAndWait: true,
+                    dsl4NarrativeControl: true,
+                    dsl4TurboWarpActionSurface: true,
+                    dsl4SpeechAdvanceTypewriter: true
+                },
+                replaceExisting: true,
+                distributionProfile: 'source',
+                embeddedSourceDocuments: true
+            });
+        } finally {
+            if (temporary) await rm(temporary, {recursive:true,force:true});
+        }
         const built = unzipSync(result.bytes), builtProject = JSON.parse(strFromU8(built['project.json']));
         builtProject.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4.application.startup = 'story';
         installPopout(builtProject, job.lessons, new Map([[job.name, {name: practiceName, prefix: ''}]]));
