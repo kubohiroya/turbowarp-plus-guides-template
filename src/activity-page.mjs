@@ -2,7 +2,10 @@
 import {attempt,judge} from './activity.mjs';
 import {loadActivities,source} from './activity-source.mjs';
 
-function mount(form,q) {
+import {createHash} from 'node:crypto';
+import {mergeRecords,recordStore,recordPanel} from './activity-records.mjs';
+
+function mount(form,q,record,previousHints) {
     const state=attempt(q);
     let turn=1;
     const field=form.querySelector('fieldset');
@@ -43,10 +46,15 @@ function mount(form,q) {
     const tips=add('div','');
     const output=add('p','');
     output.setAttribute('role','status');
-    hint.onclick=()=>{
+    function reveal() {
         const tip=state.hint();
         if(tip) add('p',tip,tips);
         hint.disabled=tips.children.length===q.hints.length;
+    }
+    for(let i=0;i<previousHints;i++) reveal();
+    hint.onclick=()=>{
+        reveal();
+        record('hint',tips.children.length);
     };
     reset.onclick=()=>{
         turn=state.reset();
@@ -67,7 +75,10 @@ function mount(form,q) {
         const result=state.submit(value,turn);
         if(!result) return;
         output.textContent=({correct:'正解です。',retry:'もう一度考えてみよう。',invalid:''})[result.status]+result.message;
-        if(result.status!=='invalid') field.disabled=submit.disabled=true;
+        if(result.status!=='invalid') {
+            field.disabled=submit.disabled=true;
+            record(result.status,result.hints);
+        }
     };
 }
 
@@ -81,22 +92,32 @@ function card(q) {
         '</legend></fieldset><noscript><ol>'+fallback+'</ol><details><summary>解説</summary>'+escape(q.explanation)+'</details></noscript></form></details>';
 }
 
-export async function activityPage(root,lessons) {
+export async function activityPage(root,lessons,course) {
     const items=await loadActivities(root,lessons);
     const first=items[0]?.lesson;
     return {
         sources:items.length?[source]:[],
         render(lesson) {
-            const cards=items.filter(q=>q.lesson===lesson).map(card).join('');
+            const questions=items.filter(q=>q.lesson===lesson);
+            const cards=questions.map(card).join('');
             if(!cards) return '';
+            const scope={
+                course:course.id, lesson,
+                revision:createHash('sha256').update(JSON.stringify([course.version,questions,
+                    lessons.find(l=>l.entry.id===lesson).source])).digest('hex'),
+                items:questions.map(q=>({id:q.id,version:q.version,type:q.type,hints:q.hints?.length??0}))
+            };
             // Inline the same pure functions so downloaded file:// pages also work.
             const script=lesson===first?`<script type="module">
 ${judge}
 ${attempt}
 ${mount}
-for(const form of document.querySelectorAll('form[data-question]')) mount(form,JSON.parse(form.dataset.question));
+${mergeRecords}
+${recordStore}
+${recordPanel}
+for(const section of document.querySelectorAll('.activities[data-records]')) recordPanel(section);
 </script>`:'';
-            return '<section class="activities"><h3>自分で試す</h3>'+cards+'</section>'+script;
+            return '<section class="activities" data-records="'+escape(JSON.stringify(scope))+'"><h3>自分で試す</h3>'+cards+'</section>'+script;
         }
     };
 }

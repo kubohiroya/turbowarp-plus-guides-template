@@ -81,7 +81,7 @@ export async function render(root,course,lessons){
     const partsNav='<nav>'+parts.map((part,i)=>`<a href="#p${i+1}">${esc(part)}</a>`).join('　')+'</nav>';
     const instructions='<p>「単元を開く」でPlus Editorの会話と実習コードが開きます。拡張の提供元を確認し、信頼できる場合だけ実行してください。ステージをクリックして会話を進め、図はクリックで拡大、Escで閉じます。実習では右上の「ステージ」に切り替え、コードの左上にある「実習スタートを送る」をクリックします。「チャット」で会話に戻れます。緑の旗で会話をやり直せます。結果だけを大きく見るには、単元の説明から実習のみの作品を開きます。</p>';
     const chapter=i=>'chapter-'+num(i);
-    const activities=await activityPage(root,lessons);
+    const activities=await activityPage(root,lessons,course);
     const cards=lessons.map(({manifest:m},i)=>{
         const u=units[i];
         const transcript=m.sections.map(s=>`<h3>${esc(s.title)}</h3><ol>${s.steps.map(t=>`<li><strong>${t.actor==='pura'?'プラ':'モコ'}</strong>　${esc(t.text)}</li>`).join('')}</ol>`).join('');
