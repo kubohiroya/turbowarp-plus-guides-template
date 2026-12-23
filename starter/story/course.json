@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "id": "example",
+  "title": "プラとモコの待ち時間の実験",
+  "summary": "待つ秒数を変えて、二人の到着順を調べます。",
+  "lessons": [
+    {
+      "id": "race",
+      "source": "lessons/race.k4.yml",
+      "presentation": "lessons/race.presentation.json"
+    }
+  ]
+}

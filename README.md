@@ -1,1 +1,34 @@
-# turbowarp-plus-guides-template
+# プラとモコの講座テンプレート
+
+Node.js 24 以上。既存講座に依存せず、新しい専門講座の目次、図解、学習パス、実習案内、用語索引と単元ごとの会話付きSB3を生成します。紙芝居Appは各講座でバージョンを固定します。
+
+## 新しい講座を作る
+
+雛形の実習ではAとBの待ち時間を変えます。生成先はテンプレートとは別のフォルダーです。既存フォルダーには上書きしません。
+
+```sh
+git clone https://github.com/kubohiroya/turbowarp-plus-guides-template.git
+cd turbowarp-plus-guides-template
+npm ci
+npm test
+cd ..
+node turbowarp-plus-guides-template/cli.mjs init my-course
+cd my-course
+npm install
+npm run build
+```
+
+作成時のテンプレートのコミットをGitHubのアーカイブURLで固定します。生成した講座は単独で管理でき、package-lock.json もコミットしておけば次回から npm ci で再現できます。公開済み講座のテンプレートは自動更新されません。
+
+特定の版を指定する場合は `init my-course <40桁のコミットSHA>`、手元の変更を試す場合は `init my-course --local` を使います。後者のみローカルの相対パスを使うため、講座を別の環境に移す前に依存先を固定してください。
+
+GitHub Pagesでの公開先は kubohiroya/turbowarp-plus-guides-my-course の docs/。公開前は生成した docs/work/ のSB3をPlus Editorに読み込んで確認します。初回は公式Appのベース作品を取得しサイズとSHA-256を検証します。以後は app-base/ を再利用します。ランタイムは固定URLとダイジェストを作品が参照します。
+
+## 講座ごとに記述するもの
+
+- story/course.json の id、title、summary と lessons の並び。各単元は重複しない id と source、presentation を持ちます。extras は実験シートなどの任意の補足ページです。
+- story/lessons/*.k4.yml がセリフの正本です。動機、機能、使い方、補足の4場面を順に作り、プラとモコの発言に固有のanchorとスタイルを付けます。台本内の画像は台本からの相対パスで参照します。
+- *.presentation.json に編名 part、到達目標 goal、操作 practice、問い question、終了条件 rubric、用語 term と定義 definition、練習用 project を指定します。任意で前提 requires、3段階の図解 sequence、解答例 page を指定します。
+- project は docs/ 以下の信頼できる練習用SB3です。緑旗で始まるスプライト群、またはステージ単独の作品に対応します。紙芝居の緑旗と競合しないよう、組み込み時に「実習スタート」受信に変換します。ステージとスプライトの両方にコードがある場合は事前に分けてください。外部拡張の許可を省略する仕組みはありません。
+
+公開前には、会話の先頭、図の拡大、実習の開始と編集、再実行、前後の単元移動、狭幅と広幅、実習単独版を確認します。調査結果は [共通仕様](COURSES.md) を参照してください。
