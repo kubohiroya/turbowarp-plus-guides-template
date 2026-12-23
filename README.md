@@ -32,3 +32,15 @@ GitHub Pagesでの公開先は kubohiroya/turbowarp-plus-guides-my-course の do
 - project は docs/ 以下の信頼できる練習用SB3です。緑旗で始まるスプライト群、またはステージ単独の作品に対応します。紙芝居の緑旗と競合しないよう、組み込み時に「実習スタート」受信に変換します。ステージとスプライトの両方にコードがある場合は事前に分けてください。外部拡張の許可を省略する仕組みはありません。
 
 公開前には、会話の先頭、図の拡大、実習の開始と編集、再実行、前後の単元移動、狭幅と広幅、実習単独版を確認します。調査結果は [共通仕様](COURSES.md) を参照してください。
+
+## 既存講座への段階的な適用
+
+講座の scripts/ に既存の関数名を維持する薄いモジュールを置き、必要なものだけを再エクスポートします。Node 24 で講座のルートから実行します。
+
+```js
+export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-template/src/specialist-dsl.mjs';
+```
+
+- 専門講座の共通形式では specialist-dsl、specialist-assets、specialist-pages が単元の読込・素材・ページ生成を担当します。用語集生成は講座の scripts/ を参照します。
+- 入門、Git、バイブコーディング、紙芝居制作など独自の単元形式や演習を持つ講座では、アプリ準備・図版表示・上位目次など互換性のある部分のみを利用します。台本ページにも目次を付ける場合は includeScripts、実 AI 実習への対応には realAI を有効にします。
+- 依存先をコミットと lockfile で固定し、更新時には講座ごとに再生成し、作品、用語、図版、リンクとビルド記録の差分を確認します。
