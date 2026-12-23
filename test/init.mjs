@@ -20,3 +20,15 @@ test('new courses pin the template checkout and do not overwrite existing work',
     assert.throws(()=>init('--local'));
     assert.deepEqual(await read('package.json'),pkg);
 });
+
+test('packed CLI pins the npm version without a Git checkout',async t=>{
+    const cwd=await mkdtemp(join(tmpdir(),'packed-init-'));
+    t.after(()=>rm(cwd,{recursive:true,force:true}));
+    const [archive]=JSON.parse(execFileSync('npm',['pack','--json','--ignore-scripts','--pack-destination',cwd],{cwd:root,encoding:'utf8'}));
+    execFileSync('tar',['-xzf',archive.filename],{cwd});
+    const {symlink}=await import('node:fs/promises');
+    await symlink(join(root,'node_modules'),join(cwd,'node_modules'),'dir');
+    execFileSync(process.execPath,['package/cli.mjs','init','sample'],{cwd});
+    const pkg=JSON.parse(await readFile(join(cwd,'sample/package.json'),'utf8'));
+    assert.equal(pkg.dependencies[archive.name],archive.version);
+});
