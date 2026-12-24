@@ -4,7 +4,7 @@ import { bindRuntime, runtimeReference } from './kamishibai-loader.mjs';
 import { createHash } from 'node:crypto';
 import {inspectionStory} from './inspection.mjs';
 import {tmpdir} from 'node:os';
-import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { strToU8, strFromU8, unzipSync, zipSync } from 'fflate';
@@ -330,6 +330,14 @@ export async function buildDslLessons() {
             if (temporary) {
                 job.source = composed;
                 await writeFile(path.join(temporary, sourceName), composed);
+                // The runtime builder resolves image files beside the source, so the copied
+                // story needs the figures it declares as well.
+                const beside = path.dirname(path.join(storyRoot, job.sourcePath));
+                for (const {file} of Object.values(YAML.parse(composed).assets ?? {})) {
+                    if (!file) continue;
+                    await mkdir(path.dirname(path.join(temporary, file)), {recursive: true});
+                    await copyFile(path.join(beside, file), path.join(temporary, file));
+                }
             }
             result = await buildDsl4RuntimeComponent({
                 baseSb3Bytes: zip(files),
