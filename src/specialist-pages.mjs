@@ -15,7 +15,7 @@ const page = (title, body)=>`<!doctype html><html lang="ja"><meta charset="utf-8
 const transcript = (sections, withLinks = true)=>sections.map((s)=>`<h3>${escape(s.title)}</h3><ol>${s.steps.map((step)=>`<li><strong>${step.actor === 'pura' ? 'プラ' : 'モコ'}</strong>：${escape(step.text).replaceAll('\n', '<br>')}${withLinks && step.links?.length ? '<p>' + step.links.map((link)=>`<a href="${escape(link.url)}">${escape(link.label)}</a>`).join(' · ') + '</p>' : ''}</li>`).join('')}</ol>`).join('');
 export async function buildLessonPages(root, course, lessons) {
     const output = path.join(root, 'docs/talk-lessons');
-    const publicRoot = 'https://kubohiroya.github.io/turbowarp-plus-guides-' + course.id;
+    const publicRoot = 'https://kubohiroya.github.io/turbowarp-plus-guides-' + (course.id === 'intro' ? 'editor' : course.id);
     const index = lessons.map(({ entry, manifest })=>({
             ...entry,
             title: manifest.title,
@@ -51,7 +51,7 @@ export async function buildLessonPages(root, course, lessons) {
     const unitLinks = (items, offset = 0)=>'<ol start="' + (offset + 1) + '">' + items.map((item, n)=>'<li><a href="talk-lessons/index.html' + chapterHref(offset + n) + '">' + escape(item.title) + '</a>：' + escape(item.summary) + '</li>').join('') + '</ol>';
     const half = Math.ceil(index.length / 2);
     await writeFile(path.join(root, 'docs/practice-guide.html'), page(course.title + '｜練習環境・確認票', '<header><h1>練習環境・短縮コース・確認票</h1><p>' + escape(course.title) + '</p></header>' + '<article><h2>練習前の準備</h2><ol><li>Plus Editorを開けるか確認する。</li><li>単元別SB3を開き、自分の作品と分けて作業する。</li><li>認証や権限を必要とする操作は許可された環境だけで行う。できない場合は図解で結果を予測する。</li></ol><h2>短縮コース</h2><p>まず前半を順に進め、残りは次回に回せる。</p>' + unitLinks(index.slice(0, half)) + '</article>' + '<article><h2>確認票</h2><p>各単元の終了条件に対して、操作・観察結果・理由を記録する。未実施・図解のみ・実機確認済みを区別し、会話の閲覧だけで実技完了にしない。</p>' + '<table style="width:100%;border-collapse:collapse"><thead><tr><th scope="col">単元・終了条件</th><th scope="col">確認状況・結果・理由</th></tr></thead><tbody>' + index.map((item, i)=>'<tr><th scope="row" style="border:1px solid var(--line);text-align:left;padding:.5rem"><a href="talk-lessons/index.html' + chapterHref(i) + '">' + escape(item.title) + '</a><p>' + escape(assessments[item.id]) + '</p></th><td style="border:1px solid var(--line);padding:.5rem;min-width:8em"><label><input type="checkbox">未実施</label><br><label><input type="checkbox">図解のみ</label><br><label><input type="checkbox">実機確認済み</label><p><textarea aria-label="単元' + (i + 1) + 'の記録" rows="3" style="width:100%;box-sizing:border-box"></textarea></p></td></tr>').join('') + '</tbody></table><p>入力内容は自動保存されません。必要に応じて印刷または別の記録に転記してください。</p><p><a href="learning-path.html">次の学びへ</a></p></article>'));
-    await writeFile(path.join(root, 'docs/learning-path.html'), page(course.title + '｜学習の道しるべ', '<header><h1>学習の道しるべ</h1><p>' + escape(course.summary) + '</p></header><article><h2>まずは基礎から</h2>' + unitLinks(index.slice(0, half)) + '<h2>さらに理解を深める</h2>' + unitLinks(index.slice(half), half) + '<h2>作品制作に生かす</h2><p>別の小さな作品を使い、同じ考え方を適用する。変更前と変更後を比較し、結果と理由を説明する。</p><p><a href="https://kubohiroya.github.io/turbowarp-plus-guides-intro/features/">Plus Editorの機能ガイド</a> · <a href="https://kubohiroya.github.io/turbowarp-plus-packages/courses.html">全講座一覧</a></p><p>この教材の学習効果は学習者による評価で継続して確認する。</p></article>'));
+    await writeFile(path.join(root, 'docs/learning-path.html'), page(course.title + '｜学習の道しるべ', '<header><h1>学習の道しるべ</h1><p>' + escape(course.summary) + '</p></header><article><h2>まずは基礎から</h2>' + unitLinks(index.slice(0, half)) + '<h2>さらに理解を深める</h2>' + unitLinks(index.slice(half), half) + '<h2>作品制作に生かす</h2><p>別の小さな作品を使い、同じ考え方を適用する。変更前と変更後を比較し、結果と理由を説明する。</p><p><a href="https://kubohiroya.github.io/turbowarp-plus-guides-editor/features/">Plus Editorの機能ガイド</a> · <a href="https://kubohiroya.github.io/turbowarp-plus-packages/courses.html">全講座一覧</a></p><p>この教材の学習効果は学習者による評価で継続して確認する。</p></article>'));
     const workLinks = index.map((item)=>`<li>${native({
             ...item,
             project: item.id + '-4.0.sb3'
@@ -138,7 +138,7 @@ export async function recordTalkBuild(root, course, lessons) {
     ];
     await writeFile(path.join(output, 'build-manifest.json'), JSON.stringify({
         version: 1,
-        issue: 'kubohiroya/turbowarp-plus-guides-intro#5',
+        issue: 'kubohiroya/turbowarp-plus-guides-editor#5',
         course: course.id,
         lessons: lessons.length,
         sources: Object.fromEntries(await Promise.all(sources.map(async (file)=>[
