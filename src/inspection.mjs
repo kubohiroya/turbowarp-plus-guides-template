@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 import assert from 'node:assert/strict';
-import {readFile,writeFile} from 'node:fs/promises';
-import {join} from 'node:path';
+import {copyFile,mkdir,readFile,writeFile} from 'node:fs/promises';
+import {dirname,join,relative,resolve,isAbsolute} from 'node:path';
 import {exercise} from './inspection-project.mjs';
 
 export function validateInspection(spec,project) {
@@ -37,6 +37,18 @@ export function inspectionStory(lesson,project,supported) {
         }
     }};
     return JSON.stringify(doc,null,2)+'\n';
+}
+
+/** Write the composed story to a build folder with the image files it declares, which the runtime reads beside it. */
+export async function copyStory(from,to,name,story) {
+    await writeFile(join(to,name),story);
+    for(const {file} of Object.values(JSON.parse(story).assets??{})){
+        if(!file)continue;
+        const inside=relative(from,resolve(from,file));
+        assert(!isAbsolute(inside)&&!inside.startsWith('..'),'Asset outside the story folder: '+file);
+        await mkdir(dirname(join(to,inside)),{recursive:true});
+        await copyFile(join(from,inside),join(to,inside));
+    }
 }
 
 export async function createInspectionCourse(root,language) {

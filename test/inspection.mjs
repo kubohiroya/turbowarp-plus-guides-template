@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdir,mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {readCourse} from '../src/lesson-dsl.mjs';
 import {installPractice} from '../src/practice.mjs';
-import {inspectionStory,validateInspection} from '../src/inspection.mjs';
+import {copyStory,inspectionStory,validateInspection} from '../src/inspection.mjs';
 
 for (const language of ['ja','en']) test('inspector lessons in '+language,async t=>{
     const cwd=await mkdtemp(join(tmpdir(),'inspect-'));
@@ -37,4 +37,19 @@ for (const language of ['ja','en']) test('inspector lessons in '+language,async 
         assert(blocks.some(b=>b.opcode==='event_whenbroadcastreceived'));
         assert(blocks.some(b=>b.opcode==='control_repeat'||b.opcode==='control_repeat_until'));
     }
+});
+
+test('the composed story keeps the figures it declares',async t=>{
+    const cwd=await mkdtemp(join(tmpdir(),'inspect-'));
+    t.after(()=>rm(cwd,{recursive:true,force:true}));
+    const from=join(cwd,'lessons'),to=join(cwd,'build');
+    await mkdir(join(from,'figures/guide'),{recursive:true});
+    await mkdir(to);
+    await writeFile(join(from,'figures/guide/one.svg'),'<svg/>');
+    const story=file=>JSON.stringify({assets:{board:{kind:'backdrop',name:'board'},one:{kind:'image',file}}});
+    await copyStory(from,to,'a.k4.yml',story('figures/guide/one.svg'));
+    assert.equal(await readFile(join(to,'figures/guide/one.svg'),'utf8'),'<svg/>');
+    assert.equal(await readFile(join(to,'a.k4.yml'),'utf8'),story('figures/guide/one.svg'));
+    await assert.rejects(copyStory(from,to,'a.k4.yml',story('figures/missing.svg')),{code:'ENOENT'});
+    await assert.rejects(copyStory(from,to,'a.k4.yml',story('../secret.svg')),/outside the story folder/);
 });

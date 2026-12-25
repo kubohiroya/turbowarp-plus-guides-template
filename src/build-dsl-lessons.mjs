@@ -2,7 +2,7 @@ import { drawingSize } from './cast-art.mjs';
 import assert from 'node:assert/strict';
 import { bindRuntime, runtimeReference } from './kamishibai-loader.mjs';
 import { createHash } from 'node:crypto';
-import {inspectionStory} from './inspection.mjs';
+import {copyStory,inspectionStory} from './inspection.mjs';
 import {tmpdir} from 'node:os';
 import { readFile, writeFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
 import path from 'node:path';
@@ -329,7 +329,7 @@ export async function buildDslLessons() {
         try {
             if (temporary) {
                 job.source = composed;
-                await writeFile(path.join(temporary, sourceName), composed);
+                await copyStory(path.dirname(path.join(storyRoot, job.sourcePath)), temporary, sourceName, composed);
             }
             result = await buildDsl4RuntimeComponent({
                 baseSb3Bytes: zip(files),
