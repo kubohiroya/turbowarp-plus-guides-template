@@ -60,6 +60,8 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 npm の Trusted Publisher にこのリポジトリの `release.yml` を登録します。
 パッケージ、ロックファイル、starter の依存バージョンと上の使用例を更新し、
 テストに通った PR を件名 `release(npm): X.Y.Z` で main にマージします。
+
+件名が違うと公開は省略されます。`package.json` の版を上げる PR は、PR の題名もこの形にしておきます。スカッシュマージで付く「 (#番号)」は件名から外してください。
 件名のバージョンと package.json が一致したときだけ、GitHub Actions が
 テストを再実行し、OIDC で出所証明付きの公開を行います。npm トークンは不要です。
 
