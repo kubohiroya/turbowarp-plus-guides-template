@@ -12,7 +12,7 @@ import YAML from 'yaml';
 import { appBasePath, readAppRelease } from './app-dependency.mjs';
 import { readCourse } from './lesson-dsl.mjs';
 const root = process.cwd();
-import { installPractice } from './practice.mjs';
+import { installPractice, screenState } from './practice.mjs';
 const sha = (data, algorithm = 'sha256')=>createHash(algorithm).update(data).digest('hex');
 const zip = (files)=>zipSync(files, {
         mtime: new Date(1980, 0, 1)
@@ -372,7 +372,11 @@ export async function buildDslLessons() {
         const reference = hat.fields.DOCUMENT[0].split(':');
         assert.equal(reference.length, 4);
         assert.equal(reference[0], 'tw-embedded-yaml');
-        built['tw-plus/workspace.json'] = strToU8(JSON.stringify(lessonWorkspace(builtProject, decodeURIComponent(reference[2]), decodeURIComponent(reference[3]), practiceName)));
+        const screen = lessonWorkspace(builtProject, decodeURIComponent(reference[2]), decodeURIComponent(reference[3]), practiceName);
+        // Keep the variables that installPractice chose for the variable panel beside the layout of the lesson.
+        const chosen = files[screenState] && JSON.parse(strFromU8(files[screenState])).slices.variablePanel;
+        if (chosen) screen.slices.variablePanel = chosen;
+        built[screenState] = strToU8(JSON.stringify(screen));
         const bytes = zip(built), filename = job.name + '-4.0.sb3';
         await writeFile(path.join(output, filename), bytes);
         await writeFile(path.join(output, job.name + '.k4.yml'), job.source);

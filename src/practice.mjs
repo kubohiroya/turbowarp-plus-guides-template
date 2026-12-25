@@ -2,7 +2,22 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
-import {unzipSync,strFromU8} from 'fflate';
+import {unzipSync,strFromU8,strToU8} from 'fflate';
+
+/** The ZIP entry where Plus Editor keeps the screen of a project. Other editors ignore it. */
+export const screenState='tw-plus/workspace.json';
+
+/** The variables an exercise shows: those it chose for the variable panel, and those it shows on the stage. */
+export function shownVariables(archive,project) {
+    const saved=archive[screenState]&&JSON.parse(strFromU8(archive[screenState])).slices?.variablePanel?.variables;
+    const chosen=[...saved||[]];
+    for(const m of project.monitors||[]){
+        if(!m.visible||!['data_variable','data_listcontents'].includes(m.opcode))continue;
+        const sprite=m.spriteName??null;
+        if(!chosen.some(v=>v.id===m.id&&v.sprite===sprite))chosen.push({sprite,id:m.id});
+    }
+    return chosen;
+}
 
 // Import a dedicated exercise. Keep green flag exclusively for narration.
 export async function installPractice(root, {manifest}, project, files) {
@@ -11,6 +26,7 @@ export async function installPractice(root, {manifest}, project, files) {
     const archive=unzipSync(await readFile(join(root,'docs',file)));
     const lab=JSON.parse(strFromU8(archive['project.json']));
     const [stage,...sprites]=lab.targets;
+    let shown=shownVariables(archive,lab);
     for(const [name,bytes] of Object.entries(archive)){
         if(/^[a-f0-9]{32}\.\w+$/.test(name)) files[name]=bytes;
     }
@@ -25,7 +41,8 @@ export async function installPractice(root, {manifest}, project, files) {
         const {tempo,videoState,videoTransparency,textToSpeechLanguage,...target}=stage;
         sprites.push({...target,isStage:false,name:'実習',visible:false,x:0,y:0,size:100,direction:90,
             draggable:false,rotationStyle:"don't rotate"});
-        for(const monitor of lab.monitors) monitor.spriteName='実習';
+        for(const monitor of lab.monitors||[]) monitor.spriteName='実習';
+        shown=shown.map(({id})=>({sprite:'実習',id}));
     }else{
         for(const key of ['variables','lists','broadcasts']){
             for(const [id,value] of Object.entries(stage[key]||{})){
@@ -56,13 +73,6 @@ export async function installPractice(root, {manifest}, project, files) {
                 b.next=key;
             };
             if(sprite.visible){sprite.visible=false;reveal('looks_show')}
-            if(hats===1)for(const monitor of lab.monitors||[]){
-                if(!monitor.visible)continue;
-                const list=monitor.opcode==='data_listcontents', field=list?'LIST':'VARIABLE';
-                assert(monitor.params[field]);
-                reveal(list?'data_showlist':'data_showvariable',{[field]:[monitor.params[field],monitor.id]});
-                monitor.visible=false;
-            }
         }
         project.targets.push(sprite);
     }
@@ -74,6 +84,11 @@ export async function installPractice(root, {manifest}, project, files) {
         next:'puraSend',parent:null,shadow:false,topLevel:true,x:32,y:40};
     blocks.puraSend={opcode:'event_broadcast',inputs:{BROADCAST_INPUT:[1,[11,name,messageId]]},
         fields:{},next:null,parent:'puraLaunch',shadow:false,topLevel:false};
-    project.monitors.push(...lab.monitors||[]);
+    for(const monitor of lab.monitors||[]){
+        // Variables stand in Plus Editor's variable panel, so that they do not cover the stage or the dialogue.
+        if(['data_variable','data_listcontents'].includes(monitor.opcode))monitor.visible=false;
+        project.monitors.push(monitor);
+    }
+    if(shown.length)files[screenState]=strToU8(JSON.stringify({version:1,savedAt:0,slices:{variablePanel:{variables:shown}}}));
     return sprites[0].name;
 }
