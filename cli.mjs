@@ -9,7 +9,14 @@ import {buildTalkAssets} from './src/build-talk-assets.mjs';
 import {buildDslLessons} from './src/build-dsl-lessons.mjs';
 const root=process.cwd();
 const [command='build',target,option]=process.argv.slice(2);
-if(command==='inspector'){
+if(command==='check:chapter-scroll'){
+    if((target && target!=='--require-multiple') || option) throw Error('check:chapter-scroll [--require-multiple]');
+    // Resolve Playwright from the course even when the template is linked locally.
+    const {createRequire}=await import('node:module');
+    const {chromium}=createRequire(join(root,'package.json'))('playwright');
+    const {checkChapterScroll}=await import('./src/chapter-scroll.mjs');
+    await checkChapterScroll(chromium,{requireMultiple:target==='--require-multiple'});
+} else if(command==='inspector'){
     if(!['ja','en'].includes(option)) throw Error('inspector <new-course-id> ja|en');
     execFileSync(process.execPath,[fileURLToPath(import.meta.url),'init',target||'']);
     const {createInspectionCourse}=await import('./src/inspection.mjs');
@@ -61,4 +68,4 @@ if(command==='inspector'){
     await buildDslLessons();
     const {render}=await import('./src/pages.mjs');
     await render(root,course,lessons);
-} else throw Error('Use init, inspector, quiz, prepare or build');
+} else throw Error('Use init, inspector, quiz, prepare, build or check:chapter-scroll');

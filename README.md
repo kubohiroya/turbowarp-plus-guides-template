@@ -21,9 +21,21 @@ GitHub Pagesでの公開先は kubohiroya/turbowarp-plus-guides-my-course の do
 
 ### 単元リンクのスクロールを確認する
 
-`init` と `inspector` で作った講座には、[GitHub Actions の設定](starter/.github/workflows/course-ci.yml)と[回帰テスト](starter/test/browser/chapter-scroll.mjs)が入ります。生成された `.github/` と `test/`、初回の `npm install` でできた `package-lock.json` を講座のリポジトリに含めてください。push とプルリクエストのたびに、CI が講座をビルドしてテストします。既存の講座にファイルは追加されません。
+`init` と `inspector` で作った講座には、[GitHub Actions の設定](starter/.github/workflows/course-ci.yml)と[共通の回帰テスト](src/chapter-scroll.mjs)を呼び出す npm スクリプトが入ります。生成された `.github/` と `package.json`、初回の `npm install` でできた `package-lock.json` を講座のリポジトリに含めてください。push とプルリクエストのたびに、CI が講座をビルドしてテストします。既存の講座にファイルは追加されません。
 
 テストは会話を展開し、1単元の講座では図解目次の「説明を読む」、2単元以上では第2単元の「前の単元」と第1単元からの「次の単元」を順にたどります。幅390pxと1280pxで、移動先の見出し全体が画面に収まるかを確認します。
+
+複数単元が前提の既存講座では、`package.json` の `check:chapter-scroll` に `pura-guides check:chapter-scroll --require-multiple` を指定します。単元が1つに減るとエラーになり、前後リンクの検査が省略されるのを防ぎます。CI ではビルドと Chromium の準備後に `npm run check:chapter-scroll` を実行します。
+
+教材のビルド用テンプレートを古い版に固定している場合は、ブラウザテスト用のフォルダーに検査用テンプレートだけを別途固定できます。講座のルートから検査を実行し、Playwright は講座側のものを使います。
+
+独自の目次を持つ講座では、会話を開いた状態で次のように1つのリンクを検査できます。移動先の単元を返すので、講座固有の検査を続けられます。
+
+```js
+import {followChapterLink} from '@kubohiroya/turbowarp-plus-guides-template/src/chapter-scroll.mjs';
+
+const chapter = await followChapterLink(page, page.locator('.lesson-list a').first(), 'chapter-01');
+```
 
 手元で確認するときは、講座のフォルダーで次のコマンドを実行します。Chromium のインストールは初回と Playwright の更新時に行います。
 
