@@ -5,7 +5,24 @@ import {mkdtemp,readFile,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {parse} from 'yaml';
 const root=fileURLToPath(new URL('../',import.meta.url));
+
+async function checkScrollCI(course,pkg){
+    const workflow=parse(await readFile(join(course,'.github/workflows/course-ci.yml'),'utf8'));
+    assert.ok(workflow.on.includes('push') && workflow.on.includes('pull_request'));
+    const commands=workflow.jobs['verify-course'].steps.map(step=>step.run);
+    const build=commands.indexOf('npm run build');
+    const check=commands.indexOf('npm run check:chapter-scroll');
+    assert.ok(build>=0 && check>build,'Run the browser test after building the course');
+    assert.ok(commands.slice(0,check).some(cmd=>cmd?.includes('playwright install') && cmd.includes('chromium')));
+    const template=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
+    assert.equal(pkg.devDependencies.playwright,template.devDependencies.playwright);
+    const script='test/browser/chapter-scroll.mjs';
+    assert.equal(pkg.scripts['check:chapter-scroll'],'node '+script);
+    assert.equal(await readFile(join(course,script),'utf8'),await readFile(join(root,'starter',script),'utf8'));
+}
+
 test('new courses pin the template checkout and do not overwrite existing work',async t=>{
     const cwd=await mkdtemp(join(tmpdir(),'course-init-'));
     t.after(()=>rm(cwd,{recursive:true,force:true}));
@@ -17,6 +34,7 @@ test('new courses pin the template checkout and do not overwrite existing work',
     assert.equal(pkg.dependencies['@kubohiroya/turbowarp-plus-guides-template'],
         'https://codeload.github.com/kubohiroya/turbowarp-plus-guides-template/tar.gz/'+sha);
     assert.equal((await read('story/course.json')).id,'sample');
+    await checkScrollCI(join(cwd,'sample'),pkg);
     assert.throws(()=>init('--local'));
     assert.deepEqual(await read('package.json'),pkg);
 });
@@ -31,4 +49,5 @@ test('packed CLI pins the npm version without a Git checkout',async t=>{
     execFileSync(process.execPath,['package/cli.mjs','init','sample'],{cwd});
     const pkg=JSON.parse(await readFile(join(cwd,'sample/package.json'),'utf8'));
     assert.equal(pkg.dependencies[archive.name],archive.version);
+    await checkScrollCI(join(cwd,'sample'),pkg);
 });

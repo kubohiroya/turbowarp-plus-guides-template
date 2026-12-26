@@ -1,0 +1,27 @@
+name: Course CI
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  verify-course:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Install course dependencies
+        run: |
+          if [ -f package-lock.json ]; then
+            npm ci --ignore-scripts --no-audit --no-fund
+          else
+            npm install --ignore-scripts --no-audit --no-fund
+          fi
+      - run: npm run build
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Check headings after following expanded chapter links
+        run: npm run check:chapter-scroll

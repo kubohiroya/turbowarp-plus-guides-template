@@ -13,4 +13,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm test
+      - run: npx --no-install playwright install --with-deps --only-shell chromium
+      - name: Verify chapter scrolling in generated courses
+        run: node --test test/browser/chapter-scroll.mjs
       - run: npm pack --dry-run
