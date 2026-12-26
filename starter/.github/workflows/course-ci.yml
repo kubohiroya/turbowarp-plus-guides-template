@@ -22,6 +22,7 @@ jobs:
             npm install --ignore-scripts --no-audit --no-fund
           fi
       - run: npm run build
+      - run: npm run check:variable-panel
       - run: npx --no-install playwright install --with-deps --only-shell chromium
       - name: Check headings after following expanded chapter links
         run: npm run check:chapter-scroll
