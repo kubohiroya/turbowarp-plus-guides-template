@@ -7,7 +7,7 @@ Node.js 24 以上。既存講座に依存せず、新しい専門講座の目次
 雛形の実習ではAとBの待ち時間を変えます。生成先はテンプレートとは別のフォルダーです。既存フォルダーには上書きしません。
 
 ```sh
-npx --yes @kubohiroya/turbowarp-plus-guides-template@0.5.0 init my-course
+npx --yes @kubohiroya/turbowarp-plus-guides-template@latest init my-course
 cd my-course
 npm install
 npm run build
@@ -18,6 +18,20 @@ npm から実行すると、生成した講座の依存先は使用したテン�
 特定の版を指定する場合は `init my-course <40桁のコミットSHA>`、手元の変更を試す場合は `init my-course --local` を使います。後者のみローカルの相対パスを使うため、講座を別の環境に移す前に依存先を固定してください。
 
 GitHub Pagesでの公開先は kubohiroya/turbowarp-plus-guides-my-course の docs/。公開前は生成した docs/work/ のSB3をPlus Editorに読み込んで確認します。初回は公式Appのベース作品を取得しサイズとSHA-256を検証します。以後は app-base/ を再利用します。ランタイムは固定URLとダイジェストを作品が参照します。
+
+### 単元リンクのスクロールを確認する
+
+`init` と `inspector` で作った講座には、[GitHub Actions の設定](starter/.github/workflows/course-ci.yml)と[回帰テスト](starter/test/browser/chapter-scroll.mjs)が入ります。生成された `.github/` と `test/`、初回の `npm install` でできた `package-lock.json` を講座のリポジトリに含めてください。push とプルリクエストのたびに、CI が講座をビルドしてテストします。既存の講座にファイルは追加されません。
+
+テストは会話を展開し、1単元の講座では図解目次の「説明を読む」、2単元以上では第2単元の「前の単元」と第1単元からの「次の単元」を順にたどります。幅390pxと1280pxで、移動先の見出し全体が画面に収まるかを確認します。
+
+手元で確認するときは、講座のフォルダーで次のコマンドを実行します。Chromium のインストールは初回と Playwright の更新時に行います。
+
+```sh
+npx --no-install playwright install --only-shell chromium
+npm run build
+npm run check:chapter-scroll
+```
 
 ## 講座ごとに記述するもの
 
@@ -58,7 +72,7 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 ## npm への正式公開
 
 npm の Trusted Publisher にこのリポジトリの `release.yml` を登録します。
-パッケージ、ロックファイル、starter の依存バージョンと上の使用例を更新し、
+パッケージ、ロックファイル、starter の依存バージョンを更新し、
 テストに通った PR を件名 `release(npm): X.Y.Z` で main にマージします。
 
 件名が違うと公開は省略されます。`package.json` の版を上げる PR は、PR の題名もこの形にしておきます。スカッシュマージで付く「 (#番号)」は件名から外してください。

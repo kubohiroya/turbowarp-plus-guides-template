@@ -2,10 +2,14 @@
   "name": "pura-course",
   "private": true,
   "scripts": {
-    "build": "pura-guides prepare && pura-guides build"
+    "build": "pura-guides prepare && pura-guides build",
+    "check:chapter-scroll": "node test/browser/chapter-scroll.mjs"
   },
   "dependencies": {
     "@kubohiroya/turbowarp-kamishibai-app": "4.0.125",
-    "@kubohiroya/turbowarp-plus-guides-template": "0.5.0"
+    "@kubohiroya/turbowarp-plus-guides-template": "0.7.0"
+  },
+  "devDependencies": {
+    "playwright": "1.64.1"
   }
 }
