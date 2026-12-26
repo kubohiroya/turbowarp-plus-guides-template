@@ -8,11 +8,14 @@ import {fileURLToPath} from 'node:url';
 import {parse} from 'yaml';
 const root=fileURLToPath(new URL('../',import.meta.url));
 
-async function checkScrollCI(course,pkg){
+async function checkCourseCI(course,pkg){
     const workflow=parse(await readFile(join(course,'.github/workflows/course-ci.yml'),'utf8'));
     assert.ok(workflow.on.includes('push') && workflow.on.includes('pull_request'));
     const commands=workflow.jobs['verify-course'].steps.map(step=>step.run);
     const build=commands.indexOf('npm run build');
+    const panel=commands.indexOf('npm run check:variable-panel');
+    assert.ok(build>=0 && panel>build,'Check the generated variable panel after building');
+    assert.equal(pkg.scripts['check:variable-panel'],'pura-guides check:variable-panel');
     const check=commands.indexOf('npm run check:chapter-scroll');
     assert.ok(build>=0 && check>build,'Run the browser test after building the course');
     assert.ok(commands.slice(0,check).some(cmd=>cmd?.includes('playwright install') && cmd.includes('chromium')));
@@ -32,7 +35,7 @@ test('new courses pin the template checkout and do not overwrite existing work',
     assert.equal(pkg.dependencies['@kubohiroya/turbowarp-plus-guides-template'],
         'https://codeload.github.com/kubohiroya/turbowarp-plus-guides-template/tar.gz/'+sha);
     assert.equal((await read('story/course.json')).id,'sample');
-    await checkScrollCI(join(cwd,'sample'),pkg);
+    await checkCourseCI(join(cwd,'sample'),pkg);
     assert.throws(()=>init('--local'));
     assert.deepEqual(await read('package.json'),pkg);
 });
@@ -41,6 +44,7 @@ test('packed CLI pins the npm version without a Git checkout',async t=>{
     const cwd=await mkdtemp(join(tmpdir(),'packed-init-'));
     t.after(()=>rm(cwd,{recursive:true,force:true}));
     const [archive]=JSON.parse(execFileSync('npm',['pack','--json','--ignore-scripts','--pack-destination',cwd],{cwd:root,encoding:'utf8'}));
+    assert.ok(archive.files.some(file=>file.path==='src/variable-panel.mjs'));
     assert.ok(archive.files.some(file=>file.path==='src/chapter-scroll.mjs'));
     assert.ok(!archive.files.some(file=>file.path==='starter/test/browser/chapter-scroll.mjs'));
     execFileSync('tar',['-xzf',archive.filename],{cwd});
@@ -49,5 +53,5 @@ test('packed CLI pins the npm version without a Git checkout',async t=>{
     execFileSync(process.execPath,['package/cli.mjs','init','sample'],{cwd});
     const pkg=JSON.parse(await readFile(join(cwd,'sample/package.json'),'utf8'));
     assert.equal(pkg.dependencies[archive.name],archive.version);
-    await checkScrollCI(join(cwd,'sample'),pkg);
+    await checkCourseCI(join(cwd,'sample'),pkg);
 });

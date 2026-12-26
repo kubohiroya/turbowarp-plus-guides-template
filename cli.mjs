@@ -9,7 +9,20 @@ import {buildTalkAssets} from './src/build-talk-assets.mjs';
 import {buildDslLessons} from './src/build-dsl-lessons.mjs';
 const root=process.cwd();
 const [command='build',target,option]=process.argv.slice(2);
-if(command==='check:chapter-scroll'){
+if(command==='check:variable-panel'){
+    const {parseArgs}=await import('node:util');
+    const {values}=parseArgs({args:process.argv.slice(3),options:{
+        hint:{type:'string'},'expect-visible':{type:'string'}
+    }});
+    const count=values['expect-visible'];
+    if(count!==undefined && !/^\d+$/.test(count)) throw Error('--expect-visible requires a lesson count');
+    if(values.hint!==undefined && !values.hint.trim()) throw Error('--hint requires non-empty text');
+    const {checkCourseVariablePanels}=await import('./src/variable-panel.mjs');
+    const {checked,visible,items,skipped}=await checkCourseVariablePanels(root,{
+        hint:values.hint,expectVisible:count===undefined?undefined:Number(count)
+    });
+    console.log(`${checked ? 'PASS' : 'SKIP'}: ${checked} exercises, ${visible} with panel entries, ${items} items, ${skipped} without exercise`);
+} else if(command==='check:chapter-scroll'){
     if((target && target!=='--require-multiple') || option) throw Error('check:chapter-scroll [--require-multiple]');
     // Resolve Playwright from the course even when the template is linked locally.
     const {createRequire}=await import('node:module');
@@ -68,4 +81,4 @@ if(command==='check:chapter-scroll'){
     await buildDslLessons();
     const {render}=await import('./src/pages.mjs');
     await render(root,course,lessons);
-} else throw Error('Use init, inspector, quiz, prepare, build or check:chapter-scroll');
+} else throw Error('Use init, inspector, quiz, prepare, build, check:variable-panel or check:chapter-scroll');

@@ -19,6 +19,26 @@ npm から実行すると、生成した講座の依存先は使用したテン�
 
 GitHub Pagesでの公開先は kubohiroya/turbowarp-plus-guides-my-course の docs/。公開前は生成した docs/work/ のSB3をPlus Editorに読み込んで確認します。初回は公式Appのベース作品を取得しサイズとSHA-256を検証します。以後は app-base/ を再利用します。ランタイムは固定URLとダイジェストを作品が参照します。
 
+### 実習の変数・リスト表示を確認する
+
+`init` と `inspector` で作った講座では、ビルド後に CI が `npm run check:variable-panel` を実行します。ブラウザの起動は不要です。
+
+[共通検査](src/variable-panel.mjs) は、単元の `project` が指す実習単体の SB3 と、生成した `docs/work/<単元ID>-4.0.sb3` を照合します。
+
+- 変数一覧に保存した順に、ステージで表示していた変数とリストを重複なく加えます。項目の順序と所有者、参照先の存在を確認します。ステージだけの実習では組み込み先の「実習」スプライトを確認します。
+- 会話付き作品で値がステージに重なったり、実習開始時に自動で再表示されたりすると失敗します。作者が用意した表示ボタンは使えます。
+- 表示項目がない実習も検査します。`project` を持たない単元は対象外で、全単元が対象外なら `SKIP` と表示します。指定されたファイルがないときは単元IDを示して失敗します。
+
+既存講座では、共通検査を含むテンプレートに更新し、`package.json` の `scripts` に次のように登録します。ビルド後に実行する `npm test` または CI に `npm run check:variable-panel` を加えてください。
+
+```json
+"check:variable-panel": "pura-guides check:variable-panel --hint 上の「変数」 --expect-visible 8"
+```
+
+どちらのオプションも省略できます。`--hint` は表示項目のある単元だけに含める案内文の一部です。講座の言語に合わせて指定します。`--expect-visible` は表示項目のある単元数です。上の例はプログラミング入門の全19単元中8単元を想定しています。表示対象を変更したら数も確認してください。
+
+独自のビルド手順では、`@kubohiroya/turbowarp-plus-guides-template/src/variable-panel.mjs` から `checkVariablePanel` をインポートし、実習と会話付き作品のバイト列を順に渡すと1組ずつ検査できます。
+
 ### 単元リンクのスクロールを確認する
 
 `init` と `inspector` で作った講座には、[GitHub Actions の設定](starter/.github/workflows/course-ci.yml)と[共通の回帰テスト](src/chapter-scroll.mjs)を呼び出す npm スクリプトが入ります。生成された `.github/` と `package.json`、初回の `npm install` でできた `package-lock.json` を講座のリポジトリに含めてください。push とプルリクエストのたびに、CI が講座をビルドしてテストします。既存の講座にファイルは追加されません。
