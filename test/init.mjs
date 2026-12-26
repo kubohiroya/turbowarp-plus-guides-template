@@ -18,9 +18,7 @@ async function checkScrollCI(course,pkg){
     assert.ok(commands.slice(0,check).some(cmd=>cmd?.includes('playwright install') && cmd.includes('chromium')));
     const template=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
     assert.equal(pkg.devDependencies.playwright,template.devDependencies.playwright);
-    const script='test/browser/chapter-scroll.mjs';
-    assert.equal(pkg.scripts['check:chapter-scroll'],'node '+script);
-    assert.equal(await readFile(join(course,script),'utf8'),await readFile(join(root,'starter',script),'utf8'));
+    assert.equal(pkg.scripts['check:chapter-scroll'],'pura-guides check:chapter-scroll');
 }
 
 test('new courses pin the template checkout and do not overwrite existing work',async t=>{
@@ -43,6 +41,8 @@ test('packed CLI pins the npm version without a Git checkout',async t=>{
     const cwd=await mkdtemp(join(tmpdir(),'packed-init-'));
     t.after(()=>rm(cwd,{recursive:true,force:true}));
     const [archive]=JSON.parse(execFileSync('npm',['pack','--json','--ignore-scripts','--pack-destination',cwd],{cwd:root,encoding:'utf8'}));
+    assert.ok(archive.files.some(file=>file.path==='src/chapter-scroll.mjs'));
+    assert.ok(!archive.files.some(file=>file.path==='starter/test/browser/chapter-scroll.mjs'));
     execFileSync('tar',['-xzf',archive.filename],{cwd});
     const {symlink}=await import('node:fs/promises');
     await symlink(join(root,'node_modules'),join(cwd,'node_modules'),'dir');

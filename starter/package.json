@@ -3,11 +3,11 @@
   "private": true,
   "scripts": {
     "build": "pura-guides prepare && pura-guides build",
-    "check:chapter-scroll": "node test/browser/chapter-scroll.mjs"
+    "check:chapter-scroll": "pura-guides check:chapter-scroll"
   },
   "dependencies": {
     "@kubohiroya/turbowarp-kamishibai-app": "4.0.125",
-    "@kubohiroya/turbowarp-plus-guides-template": "0.7.0"
+    "@kubohiroya/turbowarp-plus-guides-template": "0.8.0"
   },
   "devDependencies": {
     "playwright": "1.64.1"
