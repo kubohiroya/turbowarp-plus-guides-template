@@ -8,6 +8,19 @@ import {fileURLToPath} from 'node:url';
 import {parse} from 'yaml';
 const root=fileURLToPath(new URL('../',import.meta.url));
 
+function checkChromiumSetup(commands,check){
+    const installs=commands.filter(cmd=>cmd?.includes('playwright install'));
+    assert.deepEqual(installs,['npx --no-install playwright install --with-deps --only-shell chromium'],
+        'Install only the Chromium headless shell and its system dependencies once');
+    assert.ok(commands.indexOf(installs[0])<check,'Install Chromium before the browser test');
+}
+
+test('template CI installs only the headless shell before checking chapter links',async ()=>{
+    const workflow=parse(await readFile(join(root,'.github/workflows/ci.yml'),'utf8'));
+    const commands=workflow.jobs.test.steps.map(step=>step.run);
+    checkChromiumSetup(commands,commands.indexOf('node --test test/browser/chapter-scroll.mjs'));
+});
+
 async function checkCourseCI(course,pkg){
     const workflow=parse(await readFile(join(course,'.github/workflows/course-ci.yml'),'utf8'));
     assert.ok(workflow.on.includes('push') && workflow.on.includes('pull_request'));
@@ -18,7 +31,7 @@ async function checkCourseCI(course,pkg){
     assert.equal(pkg.scripts['check:variable-panel'],'pura-guides check:variable-panel');
     const check=commands.indexOf('npm run check:chapter-scroll');
     assert.ok(build>=0 && check>build,'Run the browser test after building the course');
-    assert.ok(commands.slice(0,check).some(cmd=>cmd?.includes('playwright install') && cmd.includes('chromium')));
+    checkChromiumSetup(commands,check);
     const template=JSON.parse(await readFile(join(root,'package.json'),'utf8'));
     assert.equal(pkg.devDependencies.playwright,template.devDependencies.playwright);
     assert.equal(pkg.scripts['check:chapter-scroll'],'pura-guides check:chapter-scroll');
