@@ -19,6 +19,37 @@ npm から実行すると、生成した講座の依存先は使用したテン�
 
 GitHub Pagesでの公開先は kubohiroya/turbowarp-plus-guides-my-course の docs/。公開前は生成した docs/work/ のSB3をPlus Editorに読み込んで確認します。初回は公式Appのベース作品を取得しサイズとSHA-256を検証します。以後は app-base/ を再利用します。ランタイムは固定URLとダイジェストを作品が参照します。
 
+### GitHub Pages への公開
+
+新しい講座の公開は既定で無効です。`init` と `inspector` は、インストールした CLI と同じ版の [配信処理](.github/workflows/pages-deploy.yml) を講座の `.github/workflows/` にコピーします。通常の push と PR は検証だけを行います。
+
+1. 講座の Settings → Pages で公開元を **GitHub Actions** にします。
+2. Settings → Secrets and variables → Actions → Variables でリポジトリ変数 `PUBLISH_PAGES` に `true` を設定します。
+3. Actions → Course CI → Run workflow で `main` を指定します。ビルドと検査を通過した `docs/` のみを公開します。以後の公開を止めるには変数を削除します。
+
+#### 既存講座の移行
+
+テンプレートの共通ワークフローが main に入った後、下記の `<SHA>` は確認したテンプレートの40桁のコミットSHAに置き換えてください。講座側の npm 依存の更新は不要です。
+
+* **main の docs を公開している講座** では、`main` の `docs/**` と公開用ワークフローの変更時、および手動実行時に、次のジョブから [Jekyll ビルド](.github/workflows/pages-docs.yml) を呼び出します。ブランチ公開中は検証と成果物の保存まで行います。全ファイルの一致と Markdown から生成した HTML を確認してから公開元を GitHub Actions に変更し、main で手動実行します。
+
+```yaml
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: kubohiroya/turbowarp-plus-guides-template/.github/workflows/pages-docs.yml@<SHA>
+```
+
+* **独自にビルドする講座** では [新規講座の例](starter/.github/workflows/course-ci.yml) と同様に、検証後の `actions/upload-pages-artifact` の出力 `artifact_id` をジョブの出力に渡します。配信ジョブで `kubohiroya/turbowarp-plus-guides-template/.github/workflows/pages-deploy.yml@<SHA>` を呼び出し、`with.artifact_id` にその値を指定します。配信権限は `pages: write` と `id-token: write` に限定し、各講座の公開条件を維持します。`gh-pages` から移行する場合は、切り替える前に公開ブランチとの一致も確認します。
+
+共通処理は環境承認後に公開元を再確認し、OIDC と Pages API で配信します。Action の更新時は複合 Action 内部の実行環境も確認し、`node --test test/init.mjs test/pages.mjs` を実行します。公開後は Actions の注釈とログに Node.js 20 の非推奨通知や DEP0040 がないこと、公開したページ、翻訳版と実習ファイルが成果物に一致することを確認します。
+
+切り戻す場合は元の公開ブランチの内容を確認し、公開元を変更した講座では元のブランチとフォルダーに戻します。講座側のワークフローを元の版に戻して公開内容を再確認します。
+
 ### 実習の変数・リスト表示を確認する
 
 `init` と `inspector` で作った講座では、ビルド後に CI が `npm run check:variable-panel` を実行します。ブラウザの起動は不要です。

@@ -1,10 +1,12 @@
 name: Course CI
-on: [push, pull_request]
+on: [push, pull_request, workflow_dispatch]
 permissions:
   contents: read
 
 jobs:
   verify-course:
+    outputs:
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -26,3 +28,24 @@ jobs:
       - run: npx --no-install playwright install --with-deps --only-shell chromium
       - name: Check headings after following expanded chapter links
         run: npm run check:chapter-scroll
+
+      - name: Upload the verified course for explicit publication
+        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.PUBLISH_PAGES == 'true'
+        id: upload
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: docs
+          name: github-pages-${{ github.run_attempt }}
+
+  deploy:
+    needs: verify-course
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.PUBLISH_PAGES == 'true'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    permissions:
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages-deploy.yml
+    with:
+      artifact_id: ${{ needs.verify-course.outputs.artifact_id }}

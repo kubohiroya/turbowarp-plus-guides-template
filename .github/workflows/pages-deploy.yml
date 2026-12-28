@@ -1,0 +1,89 @@
+name: Deploy a verified course artifact
+on:
+  workflow_call:
+    inputs:
+      artifact_id:
+        description: Numeric ID returned by upload-pages-artifact in the calling run
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check Pages source after environment approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type')"
+          if [[ "$source" != workflow ]]; then
+            echo "::error::Pages no longer uses GitHub Actions"
+            exit 1
+          fi
+      - name: Deploy the verified artifact via the Pages API
+        id: deployment
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PAGES_ARTIFACT_ID: ${{ inputs.artifact_id }}
+        with:
+          debug: false
+          script: |
+            const artifact = Number(process.env.PAGES_ARTIFACT_ID)
+            if (!Number.isSafeInteger(artifact) || artifact < 1) throw new Error('Invalid Pages artifact ID')
+
+            const route = '/repos/{owner}/{repo}/pages/deployments'
+            const request = (method, params) => github.request(method, {
+              ...context.repo, ...params, request: {signal: AbortSignal.timeout(30000)}
+            })
+            const {data} = await request('POST ' + route, {
+              artifact_id: artifact, pages_build_version: context.sha, oidc_token: await core.getIDToken()
+            })
+            const statusRoute = route + '/{pages_deployment_id}'
+            const target = {pages_deployment_id: data.id || context.sha}
+            const cancel = async () => {
+              try {
+                await request('POST ' + statusRoute + '/cancel', target)
+              } catch {
+                core.warning('Could not cancel the Pages deployment')
+              }
+            }
+            const interrupt = async () => {
+              await cancel()
+              process.exit(1)
+            }
+            process.once('SIGINT', interrupt)
+            process.once('SIGTERM', interrupt)
+            try {
+              const deadline = Date.now() + 600000
+              while (Date.now() < deadline) {
+                try {
+                  const {data: {status}} = await request('GET ' + statusRoute, target)
+                  if (status === 'succeed') {
+                    core.setOutput('page_url', data.page_url)
+                    return
+                  }
+                  if (['deployment_failed', 'deployment_content_failed', 'deployment_cancelled', 'deployment_lost'].includes(status)) {
+                    throw new Error('Pages deployment: ' + status)
+                  }
+                } catch (error) {
+                  if (![404, 429, 500, 502, 503, 504].includes(error.status)) throw error
+                }
+                await new Promise(resolve => setTimeout(resolve, 5000))
+              }
+              await cancel()
+              throw new Error('Pages deployment timed out')
+            } finally {
+              process.off('SIGINT', interrupt)
+              process.off('SIGTERM', interrupt)
+            }

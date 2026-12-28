@@ -60,6 +60,9 @@ if(command==='check:variable-panel'){
     }
     await mkdir(target);
     await cp(fileURLToPath(new URL('./starter',import.meta.url)),target,{recursive:true});
+    // Keep the deployment workflow at the same revision as the installed CLI.
+    const deployment='.github/workflows/pages-deploy.yml';
+    await cp(join(import.meta.dirname,deployment),join(target,deployment));
     const pkg=join(target,"package.json");
     const config=JSON.parse(await readFile(pkg,"utf8"));
     config.name='turbowarp-plus-guides-'+target;
