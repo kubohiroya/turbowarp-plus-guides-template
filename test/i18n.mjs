@@ -54,6 +54,13 @@ test('sprite IDs survive translation, and feature guide links switch language', 
     assert.deepEqual(result.annotations.a.links.map(l => l.url), [features + 'search/index.en.html#x', 'https://example.com/', 'https://example.com/course/en/']);
 });
 
+test('the inspector watches the translated sprite and data', () => {
+    const inspection = {target: '実習', name: '数列', view: 'array', tab: 'values', focus: {from: 2, to: 4}}, source = {annotations: {}, operationWaits: {}, inspection};
+    const result = localizePresentation(source, new Catalog('x', [{ja: '実習', en: 'Practice'}, {ja: '数列', en: 'numbers'}]));
+    assert.deepEqual(result.inspection, {...inspection, target: 'Practice', name: 'numbers'});
+    assert.equal(source.inspection.target, '実習');
+});
+
 test('courses without translations have no locales, and result figures are translated', async t => {
     const root = await mkdtemp(path.join(tmpdir(), 'locale-'));
     t.after(() => rm(root, {recursive: true, force: true}));
