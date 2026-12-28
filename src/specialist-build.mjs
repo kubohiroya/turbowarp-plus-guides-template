@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: MPL-2.0
+// The shared SB3 generator for specialist courses. A course passes its own layout choices to dslBuilder.
+import {drawingSize} from './cast-art.mjs';
+import assert from 'node:assert/strict';
+import {installPopout} from './popout.mjs';
+import {bindRuntime, runtimeReference} from './kamishibai-loader.mjs';
+import {createHash} from 'node:crypto';
+import {readFile, writeFile, mkdir} from 'node:fs/promises';
+import path from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {strToU8, strFromU8, unzipSync, zipSync} from 'fflate';
+import YAML from 'yaml';
+import {appBasePath, readAppRelease} from './app-dependency.mjs';
+import * as specialist from './specialist-dsl.mjs';
+import {localizeCourse, localizeSprite, readLocale, readLocales} from './i18n.mjs';
+import {writeLocalePages} from './locale-pages.mjs';
+
+const sha = (data, algorithm = 'sha256') => createHash(algorithm).update(data).digest('hex');
+const zip = (files) => zipSync(files, {mtime: new Date(1980, 0, 1)});
+const literal = (value) => [1, [10, value]];
+const block = (opcode, next, parent, inputs = {}, fields = {}, topLevel = false) =>
+    ({opcode, next, parent, inputs, fields, shadow: false, topLevel, ...(topLevel ? {x: 40, y: 240} : {})});
+
+export function lessonWorkspace(project, providerId, documentId, practiceName, scale) {
+    const signature = JSON.stringify(project.targets.map((target) =>
+        JSON.stringify([target.isStage, target.isStage ? 'Stage' : target.name, target.costumes[0]?.assetId ?? ''])).sort());
+    return {version: 1, savedAt: Date.UTC(2026, 11, 13), slices: {workspace: {
+        version: 1, project: signature,
+        grid: {root: {type: 'branch', data: [{type: 'leaf', data: {
+            id: 'lesson-group', views: ['lesson-source', 'lesson-practice'], activeView: 'lesson-practice'
+        }, size: 660}, {type: 'leaf', data: {id: 'lesson-stage', views: ['tw-plus-stage-display'],
+            activeView: 'tw-plus-stage-display'}, size: 340}], size: 700}, width: 1000, height: 700, orientation: 'HORIZONTAL'},
+        activeGroup: 'lesson-group', editingView: 'lesson-practice',
+        panels: {'lesson-source': {kind: 'document', providerId, documentId},
+            'lesson-practice': {
+                kind: 'sprite', name: practiceName, stage: false, section: 0,
+                // Keep the first stack below the category bar and fit the practice area on a laptop.
+                pane: {code: {scale, x: 0, y: 50}}
+            },
+            'tw-plus-stage-display': {kind: 'stage'}},
+        stageDrawer: {open: false, selected: false, pinned: false, width: 490}
+    }}};
+}
+
+/** Only a real Editor action may finish the bridge; cancellation stops this story. */
+function installWait(stage, message, spec, index, label) {
+    const prefix = 'guide' + index, variable = prefix + 'Result';
+    const b = (name) => prefix + name;
+    stage.broadcasts[prefix] = message;
+    stage.variables[variable] = [label + index, ''];
+    Object.assign(stage.blocks, {
+        [b('Hat')]: block('event_whenbroadcastreceived', b('Result'), null, {}, {BROADCAST_OPTION: [message, prefix]}, true),
+        [b('Result')]: block('data_setvariableto', b('Guard'), b('Hat'), {VALUE: [3, b('Wait'), [10, '']]},
+            {VARIABLE: [label + index, variable]}),
+        [b('Wait')]: block('kubohiroyaeditorguide_showAndWait', null, b('Result'), {
+            TARGET: literal(spec.target), MESSAGE: literal(spec.message), ACTION: literal(spec.action)}),
+        [b('Guard')]: block('control_if', null, b('Result'), {CONDITION: [2, b('Not')], SUBSTACK: [2, b('Stop')]}),
+        [b('Not')]: block('operator_not', null, b('Guard'), {OPERAND: [2, b('Completed')]}),
+        [b('Completed')]: block('operator_equals', null, b('Not'), {OPERAND1: [3, b('Value'), [10, '']], OPERAND2: literal('completed')}),
+        [b('Value')]: block('data_variable', null, b('Completed'), {}, {VARIABLE: [label + index, variable]}),
+        [b('Stop')]: {...block('control_stop', null, b('Guard'), {}, {STOP_OPTION: ['all', null]}),
+            mutation: {tagName: 'mutation', children: [], hasnext: 'false'}}
+    });
+}
+
+/** One backdrop for every section: the heading text is drawn by Heading.setText from the script. */
+function board(hint) {
+    return strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#eef2fb"/><rect width="480" height="68" fill="#343c78"/><text x="18" y="340" font-family="sans-serif" font-size="12" fill="#343c78">' + hint + '</text></svg>');
+}
+
+/** The Heading actor starts blank; setText replaces its skin with the rendered heading. */
+const blankCostume = strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>');
+
+/** Targets the Editor Guide registers (turbowarp-plus-editor-guide src/host.tsx); other names would show as unavailable. */
+// Editor Guide 0.12.0 targets (turbowarp-plus-editor-guide src/targets.ts, plus code.zoom in src/point.ts).
+export {guideTargets} from './popout.mjs';
+
+/** Keep broadcast identities separate when several practice sprites share a course. */
+export function isolatePractice(target, prefix) {
+    const ids = new Map();
+    for (const group of ['blocks', 'variables', 'lists', 'broadcasts', 'comments']) {
+        for (const id of Object.keys(target[group] ?? {})) ids.set(id, prefix + id);
+    }
+    const messages = new Map(Object.values(target.broadcasts).map((name) => [name, prefix + name]));
+    const rewrite = (value) => {
+        if (typeof value === 'string') return ids.get(value) ?? messages.get(value) ?? value;
+        if (Array.isArray(value)) return value.map(rewrite);
+        if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [ids.get(key) ?? key, rewrite(child)]));
+        return value;
+    };
+    return rewrite(target);
+}
+
+/**
+ * scale(combined): zoom of the practice blocks. adjustPractice(sprite, {combined, locale}): move blocks
+ * after broadcasts get a unit prefix. navigation(name): chat footer links. dsl: a course's own
+ * readCourse and combineCourse.
+ */
+export function dslBuilder(root, {scale, adjustPractice, navigation, dsl = specialist}) {
+    const {readCourse, combineCourse} = dsl;
+
+    /** Without a locale this builds the Japanese course; with one, its translated units into docs/<locale>/work. */
+    async function buildDslLessons({locale, draft = false} = {}) {
+        const {course, lessons: original} = await readCourse(root);
+        const translation = locale ? await readLocale(root, locale, original, {draft}) : null;
+        const lessons = translation?.lessons ?? original;
+        const storyRoot = translation?.storyRoot ?? path.join(root, 'story');
+        const output = path.join(root, locale ? `docs/${locale}/work` : 'docs/work');
+        const appRoot = process.env.KAMISHIBAI_APP_ROOT ? path.resolve(process.env.KAMISHIBAI_APP_ROOT) :
+            path.join(root, 'node_modules/@kubohiroya/turbowarp-kamishibai-app');
+        const release = await readAppRelease(root), base = await readFile(appBasePath(release.version, root));
+        assert.equal(sha(base), release.artifact.sha256); assert.equal(base.length, release.artifact.size);
+        assert.equal(JSON.parse(await readFile(path.join(appRoot, 'package.json'), 'utf8')).version, release.version);
+        const runtime = await readFile(path.join(appRoot, 'dist/builder/generated/dsl4-playback-runtime-extension.js'), 'utf8');
+        const playback = runtimeReference(release.version, 'playback', sha(runtime));
+        assert.ok(runtime.includes('Kamishibai capabilities: direct-story-start-v1'),
+            'The pinned Kamishibai App must provide direct-story-start-v1.');
+        const {buildDsl4RuntimeComponent, createDsl4ProductionSourceFrontend, dsl4CliDefaultLimits} =
+            await import(pathToFileURL(path.join(appRoot, 'dist/builder/index.js')).href);
+        const schema = JSON.parse(await readFile(path.join(appRoot, 'schema/dsl-4.schema.json'), 'utf8'));
+        // The whole-course project needs every unit, so a locale gets it once all units are translated.
+        const complete = lessons.length === original.length;
+        const combined = combineCourse(translation ? {...course, ...await localizeCourse(root, locale, course)} : course, complete ? lessons : original);
+        const combinedSource = (translation ? '# The whole course, generated from the translated units. You can edit it inside the project.\n' :
+            '# 各単元の story/lessons/*.k4.yml から生成した通し台本。作品内では直接編集できます。\n') +
+            YAML.stringify(combined.document, {lineWidth: 0, aliasDuplicateObjects: false});
+        if (complete) await writeFile(path.join(storyRoot, course.legacyName + '.k4.yml'), combinedSource);
+        await mkdir(output, {recursive: true});
+        const jobs = [...lessons.map(lesson => ({name: lesson.entry.id, sourcePath: lesson.entry.source, source: lesson.source,
+            document: lesson.document, waits: lesson.presentation.operationWaits, lessons: [lesson], combined: false})),
+        ...!complete ? [] : [{name: course.legacyName, sourcePath: course.legacyName + '.k4.yml', source: combinedSource,
+            document: combined.document, waits: combined.waits, lessons, combined: true}]];
+        const records = [];
+        for (const job of jobs) {
+            const say = (ja) => translation ? job.lessons[0].catalog.text(ja) : ja;
+            const files = unzipSync(base);
+            const project = JSON.parse(strFromU8(files['project.json'])), stage = project.targets[0];
+            stage.blocks.titleFlagShow.opcode = 'kubohiroyakamishibai4_kubohiroyakamishibairuntime4__startStory';
+            delete stage.blocks.titleStageClick; delete stage.blocks.titleStageClickClose;
+            const addAsset = (name, data, format, center) => {
+                const assetId = sha(data, 'md5'), md5ext = `${assetId}.${format}`; files[md5ext] = data;
+                return {name, assetId, md5ext, dataFormat: format, bitmapResolution: 1, rotationCenterX: center[0], rotationCenterY: center[1]};
+            };
+            stage.costumes.push(addAsset('board', board(say('ステージをクリックして進む　Space で一時停止・再生')), 'svg', [240, 180]));
+            stage.currentCostume = stage.costumes.length - 1;
+            Object.entries(job.waits).forEach(([message, spec], i) => installWait(stage, message, spec, i, say('講座の操作結果')));
+            // The same sprite can serve several units. Bind cues to its actual isolated block IDs.
+            const spriteFiles = new Map();
+            const guides = new Map();
+            for (const lesson of job.lessons) {
+                const filename = lesson.manifest.sprite;
+                if (!spriteFiles.has(filename)) {
+                    const archive = unzipSync(await readFile(path.join(root, 'docs/talk-lessons', filename)));
+                    const original = JSON.parse(strFromU8(archive['sprite.json']));
+                    const source = translation ? localizeSprite(original, lesson.catalog) : original;
+                    const prefix = job.combined ? lesson.entry.id + ':' : '';
+                    spriteFiles.set(filename, {name: source.name, prefix});
+                    const sprite = prefix ? isolatePractice(source, prefix) : source;
+                    adjustPractice?.(sprite, {combined: job.combined, locale});
+                    sprite.visible = false;
+                    for (const [file, data] of Object.entries(archive)) if (file !== 'sprite.json') files[file] = data;
+                    project.targets.push(sprite);
+                }
+                guides.set(lesson.entry.id, spriteFiles.get(filename) );
+            }
+            const practiceName = project.targets[1].name;
+            for (const [actor, costume, filename] of [['Pura', 'PuraExplain', 'pura-explain.svg'], ['Moko', 'MokoThink', 'moko-think.svg']]) {
+                const archive = unzipSync(await readFile(path.join(root, 'docs/talk-lessons/assets', actor.toLowerCase() + '.sprite3')));
+                const sprite = JSON.parse(strFromU8(archive['sprite.json']));
+                const image = await readFile(path.join(root, 'story/assets', filename));
+                sprite.name = actor; sprite.visible = false;
+                sprite.costumes = [addAsset(costume, image, 'svg', drawingSize(image).map(n => n / 2))];
+                if (actor === 'Moko') {
+                    const image = await readFile(path.join(root, 'story/assets/moko-celebrate.svg'));
+                    sprite.costumes.push(addAsset('MokoCelebrate', image, 'svg', drawingSize(image).map(n => n / 2)));
+                }
+                project.targets.push(sprite);
+            }
+            const heading = structuredClone(project.targets.at(-1));
+            Object.assign(heading, {name: 'Heading', visible: false, blocks: {}, variables: {}, lists: {}, broadcasts: {}, comments: {},
+                costumes: [addAsset('Heading', blankCostume, 'svg', [1, 1])], currentCostume: 0, sounds: [],
+                layerOrder: project.targets.length, x: 0, y: 146, size: 100, direction: 90, draggable: false});
+            project.targets.push(heading);
+            if (Object.values(project.targets).some((target) => Object.values(target.blocks).some((b) => b.opcode.startsWith('kubohiroyaeditorguide_'))))
+                project.extensions = [...new Set([...project.extensions, 'kubohiroyaeditorguide'])];
+            project.meta.agent = 'Pura and Moko / editable tutorial DSL';
+            files['project.json'] = strToU8(JSON.stringify(project));
+            const sourceName = path.basename(job.sourcePath);
+            const result = await buildDsl4RuntimeComponent({baseSb3Bytes: zip(files), projectRoot: path.dirname(path.join(storyRoot, job.sourcePath)),
+                sourceManifest: {formatVersion: 1, mode: 'external', sourceId: sourceName, path: sourceName},
+                sourceFrontend: createDsl4ProductionSourceFrontend(schema, {narrativeControlEnabled: true}),
+                controlProfile: 'tutorial', historyNavigationAvailable: true, channel: 'bundled', ...dsl4CliDefaultLimits,
+                featureFlags: {dsl4Runtime: true, dsl4AppShell: true, dsl4BroadcastMessageAndWait: true,
+                    dsl4NarrativeControl: true, dsl4TurboWarpActionSurface: true, dsl4SpeechAdvanceTypewriter: true},
+                replaceExisting: true, distributionProfile: 'source', embeddedSourceDocuments: true});
+            const built = unzipSync(result.bytes), builtProject = JSON.parse(strFromU8(built['project.json']));
+            installPopout(builtProject, job.lessons, guides, navigation?.(job.name));
+            builtProject.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4.application.startup = 'story';
+            bindRuntime(builtProject, playback);
+            built['project.json'] = strToU8(JSON.stringify(builtProject));
+            const hat = Object.values(builtProject.targets[0].blocks).find((b) => b.opcode.endsWith('__embeddedYamlRoot'));
+            assert.ok(hat, 'Missing editable source root');
+            const reference = hat.fields.DOCUMENT[0].split(':');
+            assert.equal(reference.length, 4); assert.equal(reference[0], 'tw-embedded-yaml');
+            built['tw-plus/workspace.json'] = strToU8(JSON.stringify(lessonWorkspace(builtProject,
+                decodeURIComponent(reference[2]), decodeURIComponent(reference[3]), practiceName, scale(job.combined))));
+            const bytes = zip(built), filename = job.name + '-4.0.sb3';
+            await writeFile(path.join(output, filename), bytes);
+            await writeFile(path.join(output, job.name + '.k4.yml'), job.source);
+            records.push({filename, bytes: bytes.length, sha256: sha(bytes), source: (translation ? `docs/${locale}/work/` + job.name + '.k4.yml' : 'story/' + job.sourcePath), sourceSha256: sha(job.source),
+                sections: Object.keys(job.document.scenes).length, speeches: job.lessons.reduce((n, l) => n + l.manifest.sections.reduce((n, s) => n + s.steps.length, 0), 0),
+                targets: builtProject.targets.map((t) => t.name), operationWaits: Object.keys(job.waits).length});
+            console.log(`${course.id}: ${filename} (${bytes.length} bytes)`);
+        }
+        const manifest = {version: 1, course: course.id,
+            app: {version: release.version, baseSha256: release.artifact.sha256, runtimeSha256: playback.sha256, runtimeUrl: playback.source.url, requiredCapability: 'direct-story-start-v1'},
+            artifacts: records};
+        await writeFile(path.join(output, 'dsl-build-manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+        if (translation) {
+            assert.deepEqual(translation.unusedStrings(), [], `${locale}: unused translations`);
+            await writeLocalePages(root, translation, original, course);
+            return records;
+        }
+        await recordCourseBuild(root, course, manifest);
+        return records;
+    }
+
+    /** The Japanese course, then every locale. */
+    async function buildAll() {
+        await buildDslLessons();
+        for (const locale of await readLocales(root)) await buildDslLessons({locale});
+    }
+
+    /** Command line: --locale=en builds one locale, --draft accepts Japanese figures until they are redrawn. */
+    async function main(args) {
+        const locale = args.find(a => a.startsWith('--locale='))?.slice(9);
+        assert.ok(!locale || (await readLocales(root)).includes(locale), 'Unknown locale: ' + locale);
+        await buildDslLessons({locale, draft: args.includes('--draft')});
+    }
+    return {buildDslLessons, buildAll, main};
+}
+
+/** Keep the original release manifest location in sync with the DSL artifacts. */
+export async function recordCourseBuild(root, course, manifest) {
+    const scripts = ['scripts/build.ts', 'scripts/kamishibai-loader.ts', 'scripts/build-dsl-lessons.ts', 'scripts/lesson-dsl.ts'];
+    const sources = Object.fromEntries(await Promise.all([...scripts, 'story/course.json'].map(async file =>
+        [file, sha(await readFile(path.join(root, file)))])));
+    for (const artifact of manifest.artifacts) sources[artifact.source] = artifact.sourceSha256;
+    const record = {formatVersion: 1, title: course.title, issue: 'kubohiroya/turbowarp-plus-guides-editor#5',
+        app: await readAppRelease(root), runtime: manifest.app, sources,
+        artifact: manifest.artifacts.at(-1), artifacts: manifest.artifacts};
+    await writeFile(path.join(root, 'docs/work/build-manifest.json'), JSON.stringify(record, null, 2) + '\n');
+}
