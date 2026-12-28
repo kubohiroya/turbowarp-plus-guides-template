@@ -46,8 +46,9 @@ export async function checkLocales(root) {
         const written = (await readdir(path.join(root, 'story/locales', locale))).map(file => path.basename(file, '.yml'));
         const units = course.lessons.map(l => l.id).filter(id => written.includes(id));
         assert.ok(units.length, `${locale}: no translated units`);
-        // The whole-course project exists once every unit is translated.
-        const projects = course.legacyName && units.length === course.lessons.length ? [...units, course.legacyName] : units;
+        // The whole-course project exists once every unit is translated. Not every course builds one in Japanese.
+        const whole = (await readdir(path.join(root, 'docs/work'))).includes(`${course.legacyName}-4.0.sb3`);
+        const projects = whole && units.length === course.lessons.length ? [...units, course.legacyName] : units;
         for (const id of projects) compareProjects(await readFile(path.join(root, `docs/work/${id}-4.0.sb3`)),
             await readFile(path.join(root, `docs/${locale}/work/${id}-4.0.sb3`)), `${locale}/${id}`);
         const pages = [];
