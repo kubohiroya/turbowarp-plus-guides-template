@@ -126,6 +126,8 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 - `<単元ID>.yml`：`strings`、`lines`（`anchor` ごとのセリフと図の説明）、`figures`（図の中の文字）、`resultLabels`（結果の図の見出し）
 - `course.yml`：講座と各単元の題名・概要、用語索引の語と説明
 
+リンク先は、機能ガイドなら自動で英語版に変わります。ほかの講座などに英語版があるときは、`strings` に URL も `ja` と `en` で書きます。
+
 どの項目にも原文 `ja` と訳文 `en` を書きます。訳の不足、余った訳、残った日本語、変更された原文があるとビルドが止まります。
 
 講座の `scripts/build-dsl-lessons.ts` は、共通の生成器に講座ごとの設定を渡します。

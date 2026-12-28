@@ -47,6 +47,12 @@ export class Catalog {
         this.used.add(ja);
         return found;
     }
+    /** A page that has its own translation can be listed under strings with its URL as ja; guide pages switch by themselves. */
+    link(url) {
+        if (!this.entries.has(url)) return englishGuide(url);
+        this.used.add(url);
+        return this.entries.get(url);
+    }
     unused(group = []) {return group.map(e => e.ja).filter(ja => !this.used.has(ja));}
 }
 
@@ -88,7 +94,7 @@ export function localizePresentation(source, catalog) {
     for (const actor of Object.values(result.actors)) actor.name = catalog.text(actor.name);
     for (const note of Object.values(result.annotations)) {
         if (note.stamp) note.stamp.alt = catalog.text(note.stamp.alt);
-        for (const link of note.links ?? []) Object.assign(link, {label: catalog.text(link.label), url: englishGuide(link.url)});
+        for (const link of note.links ?? []) Object.assign(link, {label: catalog.text(link.label), url: catalog.link(link.url)});
     }
     result.operationWaits = Object.fromEntries(Object.entries(result.operationWaits).map(([message, spec]) =>
         [catalog.text(message), {...spec, message: catalog.text(spec.message)}]));

@@ -48,9 +48,10 @@ test('sprite IDs survive translation, and feature guide links switch language', 
     assert.deepEqual(sprite, {name: 'score', variables: {'v-得点': ['score', 0]}, blocks: {a: {fields: {VARIABLE: ['score', 'v-得点']}}}});
     const features = 'https://kubohiroya.github.io/turbowarp-plus-guides-editor/features/';
     const result = localizePresentation({actors: {}, operationWaits: {'確かめる': {target: 'project.search', message: '押す'}},
-        annotations: {a: {links: [{label: 'A', url: features + 'search/#x'}, {label: 'B', url: 'https://example.com/'}]}}}, new Catalog('x', strings));
+        annotations: {a: {links: [{label: 'A', url: features + 'search/#x'}, {label: 'B', url: 'https://example.com/'},
+            {label: 'C', url: 'https://example.com/course/'}]}}}, new Catalog('x', [...strings, {ja: 'https://example.com/course/', en: 'https://example.com/course/en/'}]));
     assert.deepEqual(result.operationWaits, {check: {target: 'project.search', message: 'Press'}});
-    assert.deepEqual(result.annotations.a.links.map(l => l.url), [features + 'search/index.en.html#x', 'https://example.com/']);
+    assert.deepEqual(result.annotations.a.links.map(l => l.url), [features + 'search/index.en.html#x', 'https://example.com/', 'https://example.com/course/en/']);
 });
 
 test('courses without translations have no locales, and result figures are translated', async t => {
