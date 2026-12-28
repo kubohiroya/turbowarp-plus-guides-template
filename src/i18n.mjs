@@ -99,6 +99,9 @@ export function localizePresentation(source, catalog) {
     }
     result.operationWaits = Object.fromEntries(Object.entries(result.operationWaits).map(([message, spec]) =>
         [catalog.text(message), {...spec, message: catalog.text(spec.message)}]));
+    // The inspector opens on the translated sprite and data.
+    const watched = result.inspection;
+    if (watched) Object.assign(watched, {target: catalog.text(watched.target), name: catalog.text(watched.name)});
     return result;
 }
 
@@ -165,6 +168,8 @@ export async function readLocale(root, locale, lessons, {draft = false, toManife
         const presentation = localizePresentation(lesson.presentation, catalog);
         if (details) for (const [key, value] of Object.entries(presentation)) if (!['annotations', 'operationWaits'].includes(key))
             presentation[key] = Array.isArray(value) ? value.map(item => catalog.text(item)) : typeof value === 'string' ? catalog.text(value) : value;
+        // The choices that open the inspector follow the language.
+        if (presentation.inspection) presentation.language = locale;
         const base = path.join(storyRoot, path.dirname(lesson.entry.source)), drawn = new Set();
         await mkdir(base, {recursive: true});
         for (const asset of Object.values(document.assets ?? {})) {
