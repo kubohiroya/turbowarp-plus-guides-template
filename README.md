@@ -148,6 +148,19 @@ export const {buildDslLessons, buildAll, main} = dslBuilder(root, {scale: combin
 2. `pura-guides figures:blocks --locale=en` で英語のブロック図を描きます。結果の図を描くスクリプトでは、`src/i18n.mjs` の `localizeResult` で定義を訳せます。
 3. ビルドし、`pura-guides check:locales` で日本語版とのブロック構造の一致、残った日本語、ページ内のリンクを検査します。
 
+## 英語版を作る（`pura-guides build` の講座）
+
+`pura-guides init` で作った講座では、`story/locales/en/` に訳を置いて `npm run build` を実行すると、日本語版に続けて `docs/en/` に同じ構成のページ、会話、作品ができます。[GitHub活用講座](https://github.com/kubohiroya/turbowarp-plus-guides-github)が実例です。
+
+- `common.yml`：全単元に共通する語 `strings`
+- `<単元ID>.yml`：`strings`（題名、到達目標、問い、確認問題、実習の変数名や値）と `lines`（`anchor` ごとのセリフ）
+- `course.yml`：講座の題名 `title` と概要 `summary`、`extras` のページ名 `strings`
+- `pages/<ファイル名>`：`extras` の手書きページの英語版。なければ日本語のページへ案内します。
+
+実習の作品は、日本語版と同じブロックとIDのまま、言葉だけを替えて `docs/en/` に作ります。絵の中の日本語には対応していないので、見つかるとビルドが止まります。ボタンや見出しなど生成器が付ける言葉は `src/ui.mjs` にあります。訳は全単元そろえてください。
+
+GitHub Docs の `/ja/` へのリンクは、自動で英語版に変わります。`pura-guides check:locales` と `check:chapter-scroll` は英語のページも検査します。`.gitignore` に `.tmp/` を加えてください。
+
 ## 共通ヘッダと上位目次
 
 目次を付けるすべてのページに、TurboWarp Plus 共通のヘッダと、「全講座一覧」から始まる上位目次が入ります。ヘッダは [turbowarp-plus-site-header](https://github.com/kubohiroya/turbowarp-plus-site-header) の公開版を読み込むので、メニューの変更に教材の再生成は不要です。JavaScript が動かない環境では、代わりに「TurboWarp Plus」へのリンクを表示します。講座が自分で `<turbowarp-plus-header>` を置いたページには追加しません。

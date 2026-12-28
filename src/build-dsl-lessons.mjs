@@ -13,6 +13,7 @@ import { appBasePath, readAppRelease } from './app-dependency.mjs';
 import { readCourse } from './lesson-dsl.mjs';
 const root = process.cwd();
 import { installPractice, screenState } from './practice.mjs';
+import { translator } from './ui.mjs';
 const sha = (data, algorithm = 'sha256')=>createHash(algorithm).update(data).digest('hex');
 const zip = (files)=>zipSync(files, {
         mtime: new Date(1980, 0, 1)
@@ -120,12 +121,12 @@ export function lessonWorkspace(project, providerId, documentId, practiceName) {
         }
     };
 }
-function installWait(stage, message, spec, index) {
+function installWait(stage, message, spec, index, label) {
     const prefix = 'guide' + index, variable = prefix + 'Result';
     const b = (name)=>prefix + name;
     stage.broadcasts[prefix] = message;
     stage.variables[variable] = [
-        '講座の操作結果' + index,
+        label + index,
         ''
     ];
     Object.assign(stage.blocks, {
@@ -146,7 +147,7 @@ function installWait(stage, message, spec, index) {
             ]
         }, {
             VARIABLE: [
-                '講座の操作結果' + index,
+                label + index,
                 variable
             ]
         }),
@@ -184,7 +185,7 @@ function installWait(stage, message, spec, index) {
         }),
         [b('Value')]: block('data_variable', null, b('Completed'), {}, {
             VARIABLE: [
-                '講座の操作結果' + index,
+                label + index,
                 variable
             ]
         }),
@@ -203,15 +204,17 @@ function installWait(stage, message, spec, index) {
         }
     });
 }
-function board() {
-    return strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#eef2fb"/><rect width="480" height="68" fill="#343c78"/><text x="18" y="340" font-family="sans-serif" font-size="12" fill="#343c78">ステージをクリックして進む　Space で一時停止・再生</text></svg>');
+function board(hint) {
+    return strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#eef2fb"/><rect width="480" height="68" fill="#343c78"/><text x="18" y="340" font-family="sans-serif" font-size="12" fill="#343c78">' + hint + '</text></svg>');
 }
 const blankCostume = strToU8('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>');
 import {installPopout} from './popout.mjs';
 export {guideTargets} from './popout.mjs';
-export async function buildDslLessons() {
-    const { course, lessons } = await readCourse(root);
-    const storyRoot = path.join(root, 'story'), output = path.join(root, 'docs/work');
+/** Without a translation (see locale-course.mjs) this builds the Japanese course into docs/work. */
+export async function buildDslLessons(translation) {
+    const { course, lessons } = translation ?? await readCourse(root);
+    const { locale, storyRoot = path.join(root, 'story') } = translation ?? {}, t = translator(locale);
+    const docs = path.join(root, 'docs', locale ?? ''), output = path.join(docs, 'work');
     const appRoot = process.env.KAMISHIBAI_APP_ROOT ? path.resolve(process.env.KAMISHIBAI_APP_ROOT) : path.join(root, 'node_modules/@kubohiroya/turbowarp-kamishibai-app');
     const release = await readAppRelease(root), base = await readFile(appBasePath(release.version, root));
     assert.equal(sha(base), release.artifact.sha256);
@@ -255,13 +258,13 @@ export async function buildDslLessons() {
                 rotationCenterY: center[1]
             };
         };
-        stage.costumes.push(addAsset('board', board(), 'svg', [
+        stage.costumes.push(addAsset('board', board(t('ステージをクリックして進む　Space で一時停止・再生')), 'svg', [
             240,
             180
         ]));
         stage.currentCostume = stage.costumes.length - 1;
-        Object.entries(job.waits).forEach(([message, spec], i)=>installWait(stage, message, spec, i));
-        const practiceName = await installPractice(root, job.lessons[0], project, files);
+        Object.entries(job.waits).forEach(([message, spec], i)=>installWait(stage, message, spec, i, t('講座の操作結果')));
+        const practiceName = await installPractice(root, job.lessons[0], project, files, { docs, t });
         for (const [actor, costume, filename] of [
             [
                 'Pura',
@@ -384,7 +387,7 @@ export async function buildDslLessons() {
             filename,
             bytes: bytes.length,
             sha256: sha(bytes),
-            source: 'story/' + job.sourcePath,
+            source: locale ? `docs/${locale}/work/${job.name}.k4.yml` : 'story/' + job.sourcePath,
             sourceSha256: sha(job.source),
             sections: Object.keys(job.document.scenes).length,
             speeches: job.lessons.reduce((n, l)=>n + l.manifest.sections.reduce((n, s)=>n + s.steps.length, 0), 0),

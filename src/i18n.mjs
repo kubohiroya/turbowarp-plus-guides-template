@@ -87,11 +87,12 @@ export function localizeDocument(source, wording, catalog, id) {
 }
 
 const englishGuide = (url) =>
-    url.replace(/^(https:\/\/kubohiroya\.github\.io\/turbowarp-plus-guides-editor\/features\/(?:[\w-]+\/)?)(?=#|$)/, '$1index.en.html');
+    url.replace(/^(https:\/\/kubohiroya\.github\.io\/turbowarp-plus-guides-editor\/features\/(?:[\w-]+\/)?)(?=#|$)/, '$1index.en.html')
+        .replace(/^https:\/\/docs\.github\.com\/ja(?=\/|$)/, 'https://docs.github.com/en');
 
 export function localizePresentation(source, catalog) {
     const result = structuredClone(source);
-    for (const actor of Object.values(result.actors)) actor.name = catalog.text(actor.name);
+    for (const actor of Object.values(result.actors ?? {})) actor.name = catalog.text(actor.name);
     for (const note of Object.values(result.annotations)) {
         if (note.stamp) note.stamp.alt = catalog.text(note.stamp.alt);
         for (const link of note.links ?? []) Object.assign(link, {label: catalog.text(link.label), url: catalog.link(link.url)});
@@ -102,9 +103,14 @@ export function localizePresentation(source, catalog) {
 }
 
 /** Translate names, literals and notes. IDs stay as they are, so every reference still resolves. */
-export function localizeSprite(source, catalog) {
+export const localizeSprite = (source, catalog) => localizeTargets(source, [source], catalog);
+
+/** The same for a whole project, where a sprite can use the variables of the stage. */
+export const localizeProject = (project, catalog) => localizeTargets(project, project.targets, catalog);
+
+function localizeTargets(source, targets, catalog) {
     const groups = ['variables', 'lists', 'broadcasts', 'blocks', 'comments'];
-    const ids = new Set(groups.flatMap(group => Object.keys(source[group] ?? {})));
+    const ids = new Set(targets.flatMap(target => groups.flatMap(group => Object.keys(target[group] ?? {}))));
     const visit = (value) => typeof value === 'string' ? (ids.has(value) ? value : catalog.text(value)) :
         Array.isArray(value) ? value.map(visit) :
         value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, visit(child)])) : value;
@@ -145,7 +151,8 @@ export async function localizeResult(root, locale, id, anchor, figure) {
 }
 
 /** Load the translated units and lay out their sources and figures under .tmp for the App builder. */
-export async function readLocale(root, locale, lessons, {draft = false} = {}) {
+/** A generic course passes its own toManifest and has the unit's goal, question and other details translated too. */
+export async function readLocale(root, locale, lessons, {draft = false, toManifest = lessonManifest, details = false} = {}) {
     const folder = path.join(root, 'story/locales', locale), storyRoot = path.join(root, '.tmp/locales', locale);
     const files = (await readdir(folder)).filter(file => file.endsWith('.yml') && !['common.yml', 'course.yml'].includes(file));
     assert.deepEqual(files.filter(file => !lessons.some(l => l.entry.id + '.yml' === file)), [], `${locale}: unknown units`);
@@ -156,8 +163,11 @@ export async function readLocale(root, locale, lessons, {draft = false} = {}) {
         const catalog = new Catalog(`${locale}/${id}`, wording.common, wording.strings);
         const document = localizeDocument(lesson.document, wording, catalog, id);
         const presentation = localizePresentation(lesson.presentation, catalog);
+        if (details) for (const [key, value] of Object.entries(presentation)) if (!['annotations', 'operationWaits'].includes(key))
+            presentation[key] = Array.isArray(value) ? value.map(item => catalog.text(item)) : typeof value === 'string' ? catalog.text(value) : value;
         const base = path.join(storyRoot, path.dirname(lesson.entry.source)), drawn = new Set();
-        for (const asset of Object.values(document.assets)) {
+        await mkdir(base, {recursive: true});
+        for (const asset of Object.values(document.assets ?? {})) {
             if (asset.kind !== 'image') continue;
             const original = path.join(root, 'story', path.dirname(lesson.entry.source), asset.file);
             const redrawn = path.join(folder, asset.file), target = path.join(base, asset.file);
@@ -179,7 +189,7 @@ export async function readLocale(root, locale, lessons, {draft = false} = {}) {
             YAML.stringify(document, {lineWidth: 0, aliasDuplicateObjects: false});
         await writeFile(path.join(storyRoot, lesson.entry.source), source);
         translated.push({entry: lesson.entry, source, document, presentation, catalog, wording,
-            manifest: lessonManifest(document, presentation)});
+            manifest: toManifest(document, presentation)});
     }
     return {locale, storyRoot, lessons: translated, unusedStrings: () => translated.flatMap(l => l.catalog.unused(l.wording.strings))};
 }

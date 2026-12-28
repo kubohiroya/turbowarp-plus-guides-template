@@ -3,6 +3,7 @@ import {attempt,judge} from './activity.mjs';
 import {loadActivities,source} from './activity-source.mjs';
 
 import {createHash} from 'node:crypto';
+import {translateScript,translator} from './ui.mjs';
 import {mergeRecords,recordStore,recordPanel} from './activity-records.mjs';
 
 function mount(form,q,record,previousHints) {
@@ -83,23 +84,24 @@ function mount(form,q,record,previousHints) {
 }
 
 const escape=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
-function card(q) {
-    const head='<details id="activity-'+q.id+'" data-version="'+q.version+'"><summary>'+q.difficulty+' ・ '+q.minutes+'分　'+escape(q.prompt)+'</summary>';
-    if(q.type==='task') return head+'<p>記録すること　'+escape(q.record)+'</p><p>確認の観点　'+escape(q.rubric)+'</p></details>';
+function card(q,t) {
+    const head='<details id="activity-'+q.id+'" data-version="'+q.version+'"><summary>'+t(q.difficulty)+t(' ・ ')+q.minutes+t('分　')+escape(q.prompt)+'</summary>';
+    if(q.type==='task') return head+'<p>'+t('記録すること　')+escape(q.record)+'</p><p>'+t('確認の観点　')+escape(q.rubric)+'</p></details>';
     const fallback=(q.options??[]).map(o=>'<li>'+escape(o.label)+'</li>').join('');
-    return head+'<form data-question="'+escape(JSON.stringify(q))+'"><fieldset><legend>'+
-        ({single:'一つ選ぼう',multiple:'当てはまるものをすべて選ぼう',order:'順番を数字で指定しよう',number:'数値を入力しよう'})[q.type]+
-        '</legend></fieldset><noscript><ol>'+fallback+'</ol><details><summary>解説</summary>'+escape(q.explanation)+'</details></noscript></form></details>';
+    return head+'<form data-question="'+escape(JSON.stringify({...q,difficulty:t(q.difficulty)}))+'"><fieldset><legend>'+
+        t({single:'一つ選ぼう',multiple:'当てはまるものをすべて選ぼう',order:'順番を数字で指定しよう',number:'数値を入力しよう'}[q.type])+
+        '</legend></fieldset><noscript><ol>'+fallback+'</ol><details><summary>'+t('解説')+'</summary>'+escape(q.explanation)+'</details></noscript></form></details>';
 }
 
-export async function activityPage(root,lessons,course) {
-    const items=await loadActivities(root,lessons);
+/** A translated course passes its own items; otherwise they come from story/activities.json. */
+export async function activityPage(root,lessons,course,{locale,items:translated}={}) {
+    const items=translated??await loadActivities(root,lessons), t=translator(locale);
     const first=items[0]?.lesson;
     return {
         sources:items.length?[source]:[],
         render(lesson) {
             const questions=items.filter(q=>q.lesson===lesson);
-            const cards=questions.map(card).join('');
+            const cards=questions.map(q=>card(q,t)).join('');
             if(!cards) return '';
             const scope={
                 course:course.id, lesson,
@@ -109,15 +111,10 @@ export async function activityPage(root,lessons,course) {
             };
             // Inline the same pure functions so downloaded file:// pages also work.
             const script=lesson===first?`<script type="module">
-${judge}
-${attempt}
-${mount}
-${mergeRecords}
-${recordStore}
-${recordPanel}
+${translateScript([judge,attempt,mount,mergeRecords,recordStore,recordPanel].join('\n'),locale)}
 for(const section of document.querySelectorAll('.activities[data-records]')) recordPanel(section);
 </script>`:'';
-            return '<section class="activities" data-records="'+escape(JSON.stringify(scope))+'"><h3>自分で試す</h3>'+cards+'</section>'+script;
+            return '<section class="activities" data-records="'+escape(JSON.stringify(scope))+'"><h3>'+t('自分で試す')+'</h3>'+cards+'</section>'+script;
         }
     };
 }
