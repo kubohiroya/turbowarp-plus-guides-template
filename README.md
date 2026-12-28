@@ -87,6 +87,34 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 - 入門、Git、バイブコーディング、紙芝居制作など独自の単元形式や演習を持つ講座では、アプリ準備・図版表示・上位目次など互換性のある部分のみを利用します。台本ページにも目次を付ける場合は includeScripts、実 AI 実習への対応には realAI を有効にします。
 - 依存先をコミットと lockfile で固定し、更新時には講座ごとに再生成し、作品、用語、図版、リンクとビルド記録の差分を確認します。
 
+## 英語版を作る（専門講座）
+
+日本語の台本を正本とし、英語の語と文だけを `story/locales/en/` に置きます。場面、ブロック、配置、案内先は日本語版と共通です。[デバッグ講座](https://github.com/kubohiroya/turbowarp-plus-guides-debugging)が実例です。
+
+- `common.yml`：全単元に共通する語 `strings` とセリフ `lines`
+- `<単元ID>.yml`：`strings`、`lines`（`anchor` ごとのセリフと図の説明）、`figures`（図の中の文字）、`resultLabels`（結果の図の見出し）
+- `course.yml`：講座と各単元の題名・概要、用語索引の語と説明
+
+どの項目にも原文 `ja` と訳文 `en` を書きます。訳の不足、余った訳、残った日本語、変更された原文があるとビルドが止まります。
+
+講座の `scripts/build-dsl-lessons.ts` は、共通の生成器に講座ごとの設定を渡します。
+
+```js
+import {dslBuilder} from '@kubohiroya/turbowarp-plus-guides-template/src/specialist-build.mjs';
+export const {buildDslLessons, buildAll, main} = dslBuilder(root, {scale: combined => combined ? 0.55 : 0.675});
+```
+
+- `scale(combined)`：練習ブロックの表示倍率。通し版では `combined` が true です。
+- `adjustPractice(sprite, {combined, locale})`：任意。通し版でブロックの位置をずらす場合に使います。
+- `navigation(name)`：任意。会話の下に出す次の単元へのリンクです。
+- `dsl`：任意。講座独自の `readCourse` と `combineCourse` です。
+
+`buildAll()` は日本語版に続けて `docs/en/` に目次、用語索引、図、SB3を作ります。通し版は全単元の訳がそろうと作ります。用語索引は講座の `scripts/glossary.ts` を使います。
+
+1. `node scripts/build-dsl-lessons.ts --locale=en --draft` で、図が日本語のままの仮の作品を作ります。
+2. `pura-guides figures:blocks --locale=en` で英語のブロック図を描きます。結果の図を描くスクリプトでは、`src/i18n.mjs` の `localizeResult` で定義を訳せます。
+3. ビルドし、`pura-guides check:locales` で日本語版とのブロック構造の一致、残った日本語、ページ内のリンクを検査します。
+
 ## 共通ヘッダと上位目次
 
 目次を付けるすべてのページに、TurboWarp Plus 共通のヘッダと、「全講座一覧」から始まる上位目次が入ります。ヘッダは [turbowarp-plus-site-header](https://github.com/kubohiroya/turbowarp-plus-site-header) の公開版を読み込むので、メニューの変更に教材の再生成は不要です。JavaScript が動かない環境では、代わりに「TurboWarp Plus」へのリンクを表示します。講座が自分で `<turbowarp-plus-header>` を置いたページには追加しません。

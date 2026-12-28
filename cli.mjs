@@ -29,6 +29,12 @@ if(command==='check:variable-panel'){
     const {chromium}=createRequire(join(root,'package.json'))('playwright');
     const {checkChapterScroll}=await import('./src/chapter-scroll.mjs');
     await checkChapterScroll(chromium,{requireMultiple:target==='--require-multiple'});
+} else if(command==='figures:blocks'){
+    const {renderBlockFigures}=await import('./src/block-figures.mjs');
+    await renderBlockFigures(root,process.argv.slice(3));
+} else if(command==='check:locales'){
+    const {checkLocales}=await import('./src/locale-check.mjs');
+    for(const {locale,projects,pages} of await checkLocales(root)) console.log(`PASS ${locale}: ${projects} projects, ${pages} pages`);
 } else if(command==='inspector'){
     if(!['ja','en'].includes(option)) throw Error('inspector <new-course-id> ja|en');
     execFileSync(process.execPath,[fileURLToPath(import.meta.url),'init',target||'']);
@@ -81,4 +87,4 @@ if(command==='check:variable-panel'){
     await buildDslLessons();
     const {render}=await import('./src/pages.mjs');
     await render(root,course,lessons);
-} else throw Error('Use init, inspector, quiz, prepare, build, check:variable-panel or check:chapter-scroll');
+} else throw Error('Use init, inspector, quiz, prepare, build, figures:blocks, check:locales, check:variable-panel or check:chapter-scroll');
