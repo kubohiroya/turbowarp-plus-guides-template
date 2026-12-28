@@ -24,7 +24,23 @@ test('template CI installs only the headless shell before checking chapter links
 async function checkCourseCI(course,pkg){
     const workflow=parse(await readFile(join(course,'.github/workflows/course-ci.yml'),'utf8'));
     assert.ok(workflow.on.includes('push') && workflow.on.includes('pull_request'));
-    const commands=workflow.jobs['verify-course'].steps.map(step=>step.run);
+    assert.ok(workflow.on.includes('workflow_dispatch'));
+    const deploy=workflow.jobs.deploy;
+    const verify=workflow.jobs['verify-course'];
+    const gate="github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && vars.PUBLISH_PAGES == 'true'";
+    assert.equal(deploy.if,gate);
+    assert.equal(deploy.needs,'verify-course');
+    assert.equal(deploy.uses,'./.github/workflows/pages-deploy.yml');
+    assert.equal(await readFile(join(course,deploy.uses),'utf8'),await readFile(join(root,deploy.uses),'utf8'));
+    assert.deepEqual(deploy.permissions,{pages:'write','id-token':'write'});
+    assert.equal(deploy.with.artifact_id,'${{ needs.verify-course.outputs.artifact_id }}');
+    assert.equal(verify.outputs.artifact_id,'${{ steps.upload.outputs.artifact_id }}');
+    const upload=verify.steps.at(-1);
+    assert.equal(upload.id,'upload');
+    assert.equal(upload.if,gate);
+    assert.equal(upload.uses,'actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf');
+    assert.equal(upload.with.path,'docs');
+    const commands=verify.steps.map(step=>step.run);
     const build=commands.indexOf('npm run build');
     const panel=commands.indexOf('npm run check:variable-panel');
     assert.ok(build>=0 && panel>build,'Check the generated variable panel after building');

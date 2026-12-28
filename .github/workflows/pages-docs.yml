@@ -1,0 +1,62 @@
+name: Build and publish checked-in course docs
+on:
+  workflow_call:
+
+permissions: {}
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      source: ${{ steps.mode.outputs.source }}
+      artifact_id: ${{ steps.upload.outputs.artifact_id }}
+    steps:
+      - name: Check Pages source
+        id: mode
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          source="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq '.build_type')"
+          case "$source" in
+            legacy|workflow) echo "source=$source" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::Unknown Pages source"; exit 1 ;;
+          esac
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/jekyll-build-pages@44a6e6beabd48582f863aeeb6cb2151cc1716697 # v1
+        with:
+          source: ./docs
+          destination: ./docs/_site
+      - name: Verify checked-in files and rendered Markdown
+        run: |
+          set -euo pipefail
+          test -s docs/_site/index.html
+          git ls-files -z -- docs/ | while IFS= read -r -d '' file; do
+            output="docs/_site/${file#docs/}"
+            cmp "$file" "$output"
+            if [[ "$file" == *.md ]]; then
+              test -s "${output%.md}.html" || { echo "::error::Missing HTML for $file"; exit 1; }
+            fi
+          done
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        id: upload
+        with:
+          path: ./docs/_site
+          name: github-pages-${{ github.run_attempt }}
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.source == 'workflow'
+    permissions:
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages-deploy.yml
+    with:
+      artifact_id: ${{ needs.build.outputs.artifact_id }}
