@@ -28,9 +28,10 @@ export function compareProjects(japanese, translated, name = 'project') {
     // An exercise can also bring variables, lists and messages of the stage.
     const shared = project => ['variables', 'lists', 'broadcasts'].flatMap(group => Object.values(project.targets[0][group] ?? {}).flatMap(strings));
     assert.deepEqual(shared(en.project).filter(text => hasJapanese(text) && !appVariables.includes(text)), [], `${name}: Japanese left on the stage`);
+    // IDs come from the Japanese source; learners never see them. A sprite also uses those of the stage.
+    const idsOf = target => ['variables', 'lists', 'broadcasts', 'blocks', 'comments'].flatMap(group => Object.keys(target[group] ?? {}));
     for (const target of en.project.targets.filter(t => names.has(t.name))) {
-        // IDs come from the Japanese source; learners never see them.
-        const ids = new Set(['variables', 'lists', 'broadcasts', 'blocks', 'comments'].flatMap(group => Object.keys(target[group])));
+        const ids = new Set([...idsOf(en.project.targets[0]), ...idsOf(target)]);
         assert.deepEqual(strings(target).filter(text => hasJapanese(text) && !ids.has(text)), [], `${name}: Japanese left in ${target.name}`);
     }
     const {source} = en.project.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4;
