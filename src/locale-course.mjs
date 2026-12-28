@@ -2,6 +2,7 @@
 // The translated edition of a course that uses `pura-guides build`. Everything but the wording comes
 // from the Japanese course: scripts, practice projects, questions and pages.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {existsSync} from 'node:fs';
 import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
@@ -13,12 +14,23 @@ import {Catalog, hasJapanese, localizeCourse, localizeProject, readLocale} from 
 import {lessonManifest} from './lesson-dsl.mjs';
 import {render} from './pages.mjs';
 
-/** The same blocks and IDs with translated names, values and notes. */
+/** The same blocks and IDs with translated names, values, notes and writing in the pictures. */
 export function translatePractice(bytes, catalog) {
-    const files = unzipSync(bytes), project = JSON.parse(strFromU8(files['project.json']));
-    files['project.json'] = strToU8(JSON.stringify(localizeProject(project, catalog)));
-    for (const [name, data] of Object.entries(files)) if (name.endsWith('.svg'))
-        assert.ok(!hasJapanese(strFromU8(data)), `${catalog.where}: Japanese text in the picture ${name}`);
+    const files = unzipSync(bytes), project = localizeProject(JSON.parse(strFromU8(files['project.json'])), catalog);
+    for (const [name, data] of Object.entries(files)) if (name.endsWith('.svg')) {
+        const original = strFromU8(data);
+        if (!hasJapanese(original)) continue;
+        const svg = original.replace(/(<text\b[^>]*>)([^<]*)(<\/text>)/g, (_, open, text, close) =>
+            open + catalog.text(text).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;') + close);
+        assert.ok(!hasJapanese(svg), `${catalog.where}: Japanese text in the picture ${name}`);
+        // The file is named after its content.
+        const asset = createHash('md5').update(svg).digest('hex');
+        delete files[name];
+        files[asset + '.svg'] = strToU8(svg);
+        for (const costume of project.targets.flatMap(target => target.costumes)) if (costume.md5ext === name)
+            Object.assign(costume, {assetId: asset, md5ext: asset + '.svg'});
+    }
+    files['project.json'] = strToU8(JSON.stringify(project));
     return zipSync(files, {mtime: new Date(1980, 0, 1)});
 }
 

@@ -114,9 +114,25 @@ export const localizeProject = (project, catalog) => localizeTargets(project, pr
 function localizeTargets(source, targets, catalog) {
     const groups = ['variables', 'lists', 'broadcasts', 'blocks', 'comments'];
     const ids = new Set(targets.flatMap(target => groups.flatMap(group => Object.keys(target[group] ?? {}))));
+    // A name can be the same string as an ID; its position tells them apart.
+    const name = (value) => typeof value === 'string' ? catalog.text(value) : visit(value);
+    const entries = (object, change) => Object.fromEntries(Object.entries(object).map(([key, child]) => [key, change(child, key)]));
+    const named = {
+        variables: (group) => entries(group, ([label, ...rest]) => [name(label), ...rest.map(visit)]),
+        lists: (group) => entries(group, ([label, ...rest]) => [name(label), ...rest.map(visit)]),
+        broadcasts: (group) => entries(group, name),
+        // A field that refers to a variable, list or message: [name, ID].
+        fields: (group) => entries(group, (field) => Array.isArray(field) && ids.has(field[1]) ? [name(field[0]), ...field.slice(1)] : visit(field)),
+        params: (group) => entries(group, (value, key) => ['VARIABLE', 'LIST'].includes(key) ? name(value) : visit(value)),
+        // The same reference as a compact input: [11 message | 12 variable | 13 list, name, ID].
+        inputs: (group) => entries(group, (input) => Array.isArray(input) ? input.map(reference) : visit(input))
+    };
+    const reference = (value) => Array.isArray(value) && [11, 12, 13].includes(value[0]) ? [value[0], name(value[1]), ...value.slice(2)] : visit(value);
     const visit = (value) => typeof value === 'string' ? (ids.has(value) ? value : catalog.text(value)) :
         Array.isArray(value) ? value.map(visit) :
-        value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).map(([key, child]) => [key, visit(child)])) : value;
+        value && typeof value === 'object' ? entries(value, (child, key) =>
+            key === 'blocks' && child ? entries(child, reference) :
+            named[key] && child && typeof child === 'object' && !Array.isArray(child) ? named[key](child) : visit(child)) : value;
     return visit(source);
 }
 

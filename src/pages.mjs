@@ -126,7 +126,8 @@ export async function render(root,course,lessons,{locale,storyRoot=join(root,'st
     await put('talk-lessons/practice-checks.json',lessons.map(({manifest:m})=>({id:m.id,fixture:'../'+m.project,check:m.rubric})));
     await addGuideNavigation(root,course.id,{locale});
     const hashes=async files=>Object.fromEntries(await Promise.all(files.map(async p=>[p,createHash('sha256').update(await readFile(join(root,p))).digest('hex')])));
+    // A course with its own glossary writes the translated one after this build.
     await put('talk-lessons/build-manifest.json',{version:1,course:course.id,lessons:units.length,
         sources:await hashes(['story/course.json',...activities.sources,...lessons.flatMap(({entry})=>['story/'+entry.source,'story/'+entry.presentation]),...sources]),
-        files:await hashes([folder+'/index.html',...pages.filter(x=>!x.missing).map(x=>folder+'/'+x.href),...units.map(u=>folder+'/talk-lessons/'+u.file)])});
+        files:await hashes([folder+'/index.html',...pages.filter(x=>!x.missing&&!(locale&&course.externalGlossary&&x.href==='glossary.html')).map(x=>folder+'/'+x.href),...units.map(u=>folder+'/talk-lessons/'+u.file)])});
 }
