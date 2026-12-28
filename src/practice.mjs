@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {unzipSync,strFromU8,strToU8} from 'fflate';
+import {translator} from './ui.mjs';
 
 /** The ZIP entry where Plus Editor keeps the screen of a project. Other editors ignore it. */
 export const screenState='tw-plus/workspace.json';
@@ -20,10 +21,10 @@ export function shownVariables(archive,project) {
 }
 
 // Import a dedicated exercise. Keep green flag exclusively for narration.
-export async function installPractice(root, {manifest}, project, files) {
+export async function installPractice(root, {manifest}, project, files, {docs=join(root,'docs'),t=translator()}={}) {
     const file=manifest.project;
     assert.match(file,/^[\w/-]+\.sb3$/);
-    const archive=unzipSync(await readFile(join(root,'docs',file)));
+    const archive=unzipSync(await readFile(join(docs,file)));
     const lab=JSON.parse(strFromU8(archive['project.json']));
     const [stage,...sprites]=lab.targets;
     let shown=shownVariables(archive,lab);
@@ -39,10 +40,10 @@ export async function installPractice(root, {manifest}, project, files) {
     if(Object.keys(stage.blocks).length){
         assert(!sprites.length,'Use either a stage-only exercise or practice sprites');
         const {tempo,videoState,videoTransparency,textToSpeechLanguage,...target}=stage;
-        sprites.push({...target,isStage:false,name:'実習',visible:false,x:0,y:0,size:100,direction:90,
+        sprites.push({...target,isStage:false,name:t('実習'),visible:false,x:0,y:0,size:100,direction:90,
             draggable:false,rotationStyle:"don't rotate"});
-        for(const monitor of lab.monitors||[]) monitor.spriteName='実習';
-        shown=shown.map(({id})=>({sprite:'実習',id}));
+        for(const monitor of lab.monitors||[]) monitor.spriteName=t('実習');
+        shown=shown.map(({id})=>({sprite:t('実習'),id}));
     }else{
         for(const key of ['variables','lists','broadcasts']){
             for(const [id,value] of Object.entries(stage[key]||{})){
@@ -52,7 +53,7 @@ export async function installPractice(root, {manifest}, project, files) {
         }
     }
     assert(sprites.length);
-    const name='実習スタート', messageId='pura-practice-message';
+    const name=t('実習スタート'), messageId='pura-practice-message';
     const stageTarget=project.targets[0];
     assert(!Object.hasOwn(stageTarget.broadcasts,messageId));
     stageTarget.broadcasts[messageId]=name;

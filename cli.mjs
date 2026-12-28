@@ -67,7 +67,7 @@ if(command==='check:variable-panel'){
     const config=JSON.parse(await readFile(pkg,"utf8"));
     config.name='turbowarp-plus-guides-'+target;
     config.dependencies["@kubohiroya/turbowarp-plus-guides-template"]=dependency;
-    await writeFile(join(target,'.gitignore'),'node_modules/\napp-base/\n');
+    await writeFile(join(target,'.gitignore'),'node_modules/\napp-base/\n.tmp/\n');
     await writeFile(pkg,JSON.stringify(config,null,2)+"\n");
     const file=join(target,'story/course.json');
     const course=JSON.parse(await readFile(file,'utf8'));
@@ -90,4 +90,7 @@ if(command==='check:variable-panel'){
     await buildDslLessons();
     const {render}=await import('./src/pages.mjs');
     await render(root,course,lessons);
+    const {readLocales}=await import('./src/i18n.mjs');
+    const {buildLocale}=await import('./src/locale-course.mjs');
+    for(const locale of await readLocales(root)) await buildLocale(root,locale,{course,lessons});
 } else throw Error('Use init, inspector, quiz, prepare, build, figures:blocks, check:locales, check:variable-panel or check:chapter-scroll');
