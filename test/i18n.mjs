@@ -73,7 +73,11 @@ test('a translated project must keep the blocks and lose the Japanese', () => {
         const practice = target(name);
         practice.blocks.hat = {opcode: 'event_whenflagclicked', next: null, parent: null, x: 1, y: 2, inputs: {}, fields: {}};
         practice.variables['v-得点'] = ['score', 0];
-        const value = {targets: [target('Stage', true), practice, target('Pura'), target('Moko'), target('Heading')],
+        // A sprite block can also use a variable of the stage, whose ID keeps the Japanese name.
+        const stage = target('Stage', true);
+        stage.variables['var-回数'] = ['count', 0];
+        practice.blocks.reset = {opcode: 'data_setvariableto', next: null, parent: null, inputs: {}, fields: {VARIABLE: ['count', 'var-回数']}};
+        const value = {targets: [stage, practice, target('Pura'), target('Moko'), target('Heading')],
             extensionStorage: {kubohiroyakamishibai4: {components: {kubohiroyakamishibairuntime4: {source: {text: script}}}}}};
         edit?.(practice);
         return zipSync({'project.json': strToU8(JSON.stringify(value))});

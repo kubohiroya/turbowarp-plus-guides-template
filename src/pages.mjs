@@ -76,6 +76,8 @@ export async function render(root,course,lessons,{locale,storyRoot=join(root,'st
         byId.set(u.id,diagrams);
         for(const path of [m.project,m.page].filter(Boolean)){
             assert(/^[\w/-]+\.(sb3|html)$/.test(path));
+            // A course can add the translated page after this build; check-locales follows every link.
+            if(locale&&path===m.page)continue;
             await access(join(docs,path));
         }
         for(const asset of Object.values(document.assets||{})){
