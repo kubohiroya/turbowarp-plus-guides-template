@@ -93,3 +93,19 @@ test('records are additive, deduplicated and reject cross-version and private fi
     for(const patch of [{activity:'other'},{version:2},{kind:'teacher'},{answer:'text'},{hints:3},{at:13}])
         assert.throws(()=>mergeRecords(scope,result,{...incoming,events:[{...row,...patch}]}));
 });
+
+test('classroom export is opt-in, including lessons without quizzes',async()=>{
+    const old=process.env.PURA_CLASSROOM;
+    try {
+        delete process.env.PURA_CLASSROOM;
+        const render=async()=> (await activityPage('.',lessons,{id:'demo',version:1},{items:[]})).render(q.lesson);
+        assert.equal(await render(),'');
+        process.env.PURA_CLASSROOM='1';
+        assert.match(await render(),/pura-classroom-v1/);
+        const english=await activityPage('.',lessons,{id:'demo',version:1},{locale:'en',items:[]});
+        assert.match(english.render(q.lesson),/Export for class/);
+    } finally {
+        if(old===undefined) delete process.env.PURA_CLASSROOM;
+        else process.env.PURA_CLASSROOM=old;
+    }
+});

@@ -97,7 +97,48 @@ export function recordPanel(section) {
     const cards=[...section.querySelectorAll('details[data-version]')];
     const originals=cards.map(c=>c.cloneNode(true));
     const info=[];
+    const scenes=scope.classroom?[...section.closest('article').querySelectorAll(':scope > details > ol > li')]:[];
+    const progress=scope.classroom?add('p',''):null;
+    const extraKey=()=>[...key(),'classroom'];
+    let reached=new Set();
+    function saveProgress() {
+        if(!slot) return;
+        const place=extraKey(), values=[...reached];
+        pending=pending.then(()=>store(place,old=>[...new Set([...(old??[]),...values])])).catch(fallback);
+    }
+    if(scope.classroom) {
+        const button=add('button','授業提出用に書き出す');
+        button.type='button';
+        button.onclick=()=>{
+            const report={schema:'pura-classroom-v1',course,lesson,revision,
+                transcript:{total:scenes.length,reached:[...reached].sort((a,b)=>a-b)},
+                items:scope.items.map(q=>{
+                    const events=data.events.filter(e=>e.activity===q.id);
+                    return {id:q.id,version:q.version,type:q.type,viewed:events.some(e=>e.kind==='view'),
+                        practice:events.some(e=>e.kind==='practice'),
+                        attempts:events.filter(e=>['retry','correct'].includes(e.kind)).map(e=>e.kind),
+                        hints:events.reduce((n,e)=>Math.max(n,e.hints),0)};
+                })};
+            const link=document.createElement('a');
+            link.href=URL.createObjectURL(new Blob([JSON.stringify(report)],{type:'application/json'}));
+            link.download='classroom-'+lesson+'.json';
+            link.click();
+            setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+        };
+        if(typeof IntersectionObserver!=='undefined'){
+            const observer=new IntersectionObserver(entries=>{
+                if(section.inert||document.hidden)return;
+                const before=reached.size;
+                for(const e of entries)if(e.isIntersecting&&e.intersectionRatio>0&&e.target.closest('details')?.open)
+                    reached.add(scenes.indexOf(e.target)+1);
+                if(before!==reached.size){saveProgress();show();}
+            });
+            for(const scene of scenes)observer.observe(scene);
+        }
+    }
     function show() {
+        if(progress)progress.textContent='会話本文の表示行数（視聴の証明ではありません） '+reached.size+' / '+scenes.length;
+
         let solved=0;
         for(const [i,q] of scope.items.entries()) {
             const events=data.events.filter(e=>e.activity===q.id);
@@ -163,14 +204,16 @@ export function recordPanel(section) {
     };
     select.onchange=lock(async()=>{
         const next=select.value;
-        if(!slot && data.events.length && !confirm('一時記録を破棄し、保存欄を開きますか？ 残す場合はキャンセルして書き出してください。')) {
+        if(!slot && (data.events.length||reached.size) && !confirm('一時記録を破棄し、保存欄を開きますか？ 残す場合はキャンセルして書き出してください。')) {
             select.value=slot;
             return;
         }
         try {
             if(next) store ||= await recordStore();
             const saved=next?await store([course,lesson,revision,next]):null;
+            const extra=scope.classroom&&next?await store([course,lesson,revision,next,'classroom']):[];
             data=mergeRecords(scope,empty(),saved||empty());
+            reached=new Set(extra);
             slot=next;
             message.textContent=slot?'この単元の記録を開きました。':'一時利用に戻りました。';
             mountCards();
@@ -178,6 +221,8 @@ export function recordPanel(section) {
     });
     erase.onclick=lock(async()=>{
         if(!confirm('この単元の選択中の記録を削除しますか？')) return;
+        if(slot&&scope.classroom) await store(extraKey(),()=>undefined);
+        reached.clear();
         if(slot) await store(key(),()=>undefined);
         data=empty();
         mountCards();

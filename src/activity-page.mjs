@@ -96,19 +96,21 @@ function card(q,t) {
 /** A translated course passes its own items; otherwise they come from story/activities.json. */
 export async function activityPage(root,lessons,course,{locale,items:translated}={}) {
     const items=translated??await loadActivities(root,lessons), t=translator(locale);
-    const first=items[0]?.lesson;
+    const classroom=process.env.PURA_CLASSROOM==='1';
+    const first=classroom?lessons[0]?.entry.id:items[0]?.lesson;
     return {
         sources:items.length?[source]:[],
         render(lesson) {
             const questions=items.filter(q=>q.lesson===lesson);
             const cards=questions.map(q=>card(q,t)).join('');
-            if(!cards) return '';
+            if(!cards&&!classroom) return '';
             const scope={
                 course:course.id, lesson,
                 revision:createHash('sha256').update(JSON.stringify([course.version,questions,
                     lessons.find(l=>l.entry.id===lesson).source])).digest('hex'),
                 items:questions.map(q=>({id:q.id,version:q.version,type:q.type,hints:q.hints?.length??0}))
             };
+            if(classroom) scope.classroom=true;
             // Inline the same pure functions so downloaded file:// pages also work.
             const script=lesson===first?`<script type="module">
 ${translateScript([judge,attempt,mount,mergeRecords,recordStore,recordPanel].join('\n'),locale)}

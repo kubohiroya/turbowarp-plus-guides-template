@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import {hasJapanese} from './i18n.mjs';
 
 const en = {
+    '授業提出用に書き出す':'Export for class',
+    '会話本文の表示行数（視聴の証明ではありません） ':'Transcript lines displayed (not proof of viewing) ',
     // Projects
     'ステージをクリックして進む　Space で一時停止・再生': 'Click the stage to continue. Press Space to pause or play.',
     '講座の操作結果': 'lesson action result ',
