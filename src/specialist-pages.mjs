@@ -81,11 +81,8 @@ export async function recordTalkBuild(root, course, lessons) {
         'story/terms.tsv',
         'story/assessment-checks.json',
         ...(await activityPage(root,lessons,course)).sources,
-        'scripts/guide-navigation.mjs',
         'story/diagrams.tsv',
         'story/diagram-frames.json',
-        'scripts/diagram-index.mjs',
-        'scripts/diagram-index-view.mjs',
         'story/course.json',
         ...lessons.flatMap(({ entry })=>[
                 'story/' + entry.source,
@@ -94,7 +91,6 @@ export async function recordTalkBuild(root, course, lessons) {
         ...[
             'build-talk-lessons.ts',
             'build-talk-assets.ts',
-            'cast-art.ts',
             'build-lesson-pages.ts',
             'lesson-dsl.ts'
         ].map((s)=>'scripts/' + s),
@@ -108,8 +104,6 @@ export async function recordTalkBuild(root, course, lessons) {
             'exercises/talk/functions-practice.sprite3',
             'exercises/talk/keyword-search.sprite3'
         ] : [
-            'scripts/talk-sprite-builder.ts',
-            'scripts/talk-star-practice.ts',
             'exercises/talk/practice.ts',
             ...course.extraSources
         ]

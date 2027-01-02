@@ -242,7 +242,7 @@ export function dslBuilder(root, {scale, adjustPractice, navigation, dsl = speci
 
 /** Keep the original release manifest location in sync with the DSL artifacts. */
 export async function recordCourseBuild(root, course, manifest) {
-    const scripts = ['scripts/build.ts', 'scripts/kamishibai-loader.ts', 'scripts/build-dsl-lessons.ts', 'scripts/lesson-dsl.ts'];
+    const scripts = ['scripts/build.ts', 'scripts/build-dsl-lessons.ts', 'scripts/lesson-dsl.ts'];
     const sources = Object.fromEntries(await Promise.all([...scripts, 'story/course.json'].map(async file =>
         [file, sha(await readFile(path.join(root, file)))])));
     for (const artifact of manifest.artifacts) sources[artifact.source] = artifact.sourceSha256;

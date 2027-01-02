@@ -35,6 +35,18 @@ if(command==='check:variable-panel'){
 } else if(command==='check:locales'){
     const {checkLocales}=await import('./src/locale-check.mjs');
     for(const {locale,projects,pages} of await checkLocales(root)) console.log(`PASS ${locale}: ${projects} projects, ${pages} pages`);
+} else if(command==='figures:results'){
+    const {renderResultFigures}=await import('./src/result-figures.mjs');
+    await renderResultFigures(process.argv.slice(3));
+} else if(command==='check:talk'){
+    const {checkTalkLessons}=await import('./src/talk-check.mjs');
+    console.log(JSON.stringify(await checkTalkLessons(root)));
+} else if(command==='preview'){
+    const port=Number(process.env.GUIDE_PORT??target??8799);
+    if(!Number.isInteger(port)||port<1||port>65535) throw Error('preview [port] [path]');
+    const {preview}=await import('./src/preview.mjs');
+    await preview(root,port);
+    console.log(`http://127.0.0.1:${port}${option??'/'}`);
 } else if(command==='check:glossary'){
     const {readCourse:readSpecialist}=await import('./src/specialist-dsl.mjs');
     const {buildGlossary}=await import('./src/specialist-glossary.mjs');
@@ -98,4 +110,4 @@ if(command==='check:variable-panel'){
     const {readLocales}=await import('./src/i18n.mjs');
     const {buildLocale}=await import('./src/locale-course.mjs');
     for(const locale of await readLocales(root)) await buildLocale(root,locale,{course,lessons});
-} else throw Error('Use init, inspector, quiz, prepare, build, figures:blocks, check:glossary, check:locales, check:variable-panel or check:chapter-scroll');
+} else throw Error('Use init, inspector, quiz, prepare, build, preview, figures:blocks, figures:results, check:glossary, check:talk, check:locales, check:variable-panel or check:chapter-scroll');

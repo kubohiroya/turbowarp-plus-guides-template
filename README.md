@@ -117,6 +117,13 @@ export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-templ
 - 専門講座の共通形式では specialist-dsl、specialist-assets、specialist-pages が単元の読込・素材・ページ生成を担当します。用語索引も `story/terms.tsv` から specialist-pages が生成し、`pura-guides check:glossary` が生成済みのページと照合します。
 - 入門、Git、バイブコーディング、紙芝居制作など独自の単元形式や演習を持つ講座では、アプリ準備・図版表示・上位目次など互換性のある部分のみを利用します。台本ページにも目次を付ける場合は includeScripts、実 AI 実習への対応には realAI を有効にします。
 - 用語の照合、初出検査、索引と台本ページの生成は `src/glossary.mjs` が全講座の正本です。0.14.0 以降、講座の `scripts/` に `glossary.ts`、`specialist-glossary.mjs`、`load-specialist.mjs`、`sync-glossary.mjs` と `glossary.lock.json` は要りません。使った版は `build-manifest.json` の `template` に残ります。
+- 0.15.0 以降、次の処理も講座に複製せずに使えます。コマンドは講座のルートで実行します。
+  - `pura-guides figures:results [単元ID ...] [--locale=en]`：「操作した後」の図。定義は講座の `scripts/result-figures.mjs` の `results` です。同じファイルの `settings` で、ステージの絵の列数 `columns`（既定は2）と、教材の拡張の実行方式 `sandbox`（既定は `worker`）を変えられます。文字幅は描く環境のフォントで変わります。
+  - `pura-guides check:talk`：専門講座の会話、リンク、練習用スプライト、ビルド記録の検査。
+  - `pura-guides preview [ポート] [最初のパス]`：`docs/` をこのコンピューターだけに公開します。`GUIDE_PORT` でもポートを変えられます。
+  - `src/talk-sprite-builder.mjs`・`src/talk-star-practice.mjs`：練習用スプライトを作る部品。
+  - `src/app-version-labels.mjs`：ページに書いた紙芝居 App の版を `app-release.json` に合わせる処理。
+  - `src/block-svg.mjs`・`src/stage-svg.mjs`・`src/attach-figure.mjs`：図を描いて台本に付ける部品。
 - 依存先をコミットと lockfile で固定し、更新時には講座ごとに再生成し、作品、用語、図版、リンクとビルド記録の差分を確認します。
 
 ## 英語版を作る（専門講座）
