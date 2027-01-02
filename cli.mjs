@@ -90,6 +90,10 @@ if(command==='check:variable-panel'){
     const course=JSON.parse(await readFile(file,'utf8'));
     course.id=target;
     await writeFile(file,JSON.stringify(course,null,2)+'\n');
+} else if(command==='playback'){
+    if(process.env.PURA_CLASSROOM!=='1'||!target||!option)throw Error('PURA_CLASSROOM=1 pura-guides playback <lesson> <output.sb3>');
+    const {playbackCopy}=await import('./src/playback.mjs');
+    await writeFile(option,await playbackCopy(root,target),{flag:'wx'});
 } else if(command==='catalog'){
     const {catalog}=await import('./src/catalog.mjs');
     process.stdout.write(JSON.stringify(await catalog(target?process.argv.slice(3):[root]),null,2)+'\n');

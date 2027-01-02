@@ -4,6 +4,11 @@ import assert from 'node:assert/strict';
 import {hasJapanese} from './i18n.mjs';
 
 const en = {
+    'Plus Editor で同じ保存欄を選ぶか、書き出した本編記録を「記録を読み込む」で追加できます。':'Select the same slot in Plus Editor or import the exported playback file.',
+    'Plus Editor 本編（場面順） ':'Plus Editor playback by scene ',
+    'Plus Editor 本編の記録なし':'No Plus Editor playback record',
+    '本編記録を確認できません。':'Cannot check playback.',
+    ' の本編再生記録を追加しますか？':' — add playback for this lesson?',
     'この画面で確定した最後の回答を再採点用に含める':'Include final answers from this session for grading',
     '授業提出用に書き出す':'Export for class',
     '会話本文の表示行数（視聴の証明ではありません） ':'Transcript lines displayed (not proof of viewing) ',

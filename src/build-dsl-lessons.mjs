@@ -1,3 +1,5 @@
+import {installPlayback} from './playback.mjs';
+import {loadActivities} from './activity-source.mjs';
 import { drawingSize } from './cast-art.mjs';
 import assert from 'node:assert/strict';
 import { bindRuntime, runtimeReference } from './kamishibai-loader.mjs';
@@ -213,6 +215,7 @@ export {guideTargets} from './popout.mjs';
 /** Without a translation (see locale-course.mjs) this builds the Japanese course into docs/work. */
 export async function buildDslLessons(translation) {
     const { course, lessons } = translation ?? await readCourse(root);
+    const recording=process.env.PURA_CLASSROOM==='1'?translation?.items??await loadActivities(root,lessons):null;
     const { locale, storyRoot = path.join(root, 'story') } = translation ?? {}, t = translator(locale);
     const docs = path.join(root, 'docs', locale ?? ''), output = path.join(docs, 'work');
     const appRoot = process.env.KAMISHIBAI_APP_ROOT ? path.resolve(process.env.KAMISHIBAI_APP_ROOT) : path.join(root, 'node_modules/@kubohiroya/turbowarp-kamishibai-app');
@@ -368,6 +371,7 @@ export async function buildDslLessons(translation) {
         const built = unzipSync(result.bytes), builtProject = JSON.parse(strFromU8(built['project.json']));
         builtProject.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4.application.startup = 'story';
         installPopout(builtProject, job.lessons, new Map([[job.name, {name: practiceName, prefix: ''}]]));
+        if(recording) installPlayback(builtProject,course,job.lessons,recording);
         bindRuntime(builtProject, playback);
         built['project.json'] = strToU8(JSON.stringify(builtProject));
         const hat = Object.values(builtProject.targets[0].blocks).find((b)=>b.opcode.endsWith('__embeddedYamlRoot'));

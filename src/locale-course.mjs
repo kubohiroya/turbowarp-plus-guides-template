@@ -72,7 +72,7 @@ export async function buildLocale(root, locale, {course, lessons: original}) {
         await copyFile(page, path.join(docs, href));
     }
     const translated = {...course, ...await localizeCourse(root, locale, course), extras};
-    await buildDslLessons({locale, storyRoot, course: translated, lessons});
+    await buildDslLessons({locale, storyRoot, course: translated, lessons, items});
     const files = ['common', 'course', ...lessons.map(l => l.entry.id)].map(name => `story/locales/${locale}/${name}.yml`);
     await render(root, translated, lessons, {locale, storyRoot, items, sources: [...items.length ? [activitySource] : [], ...files]});
 

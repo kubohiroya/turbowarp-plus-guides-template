@@ -4,7 +4,7 @@ import {loadActivities,source} from './activity-source.mjs';
 
 import {createHash} from 'node:crypto';
 import {translateScript,translator} from './ui.mjs';
-import {mergeRecords,recordStore,recordPanel} from './activity-records.mjs';
+import {mergeRecords,mergePlayback,recordStore,recordPanel} from './activity-records.mjs';
 
 function mount(form,q,record,previousHints) {
     const state=attempt(q);
@@ -121,10 +121,13 @@ export async function activityPage(root,lessons,course,{locale,items:translated}
                 revision:revisionOf(course,questions,lessons.find(l=>l.entry.id===lesson)),
                 items:questions.map(q=>({id:q.id,version:q.version,type:q.type,hints:q.hints?.length??0}))
             };
-            if(classroom) scope.classroom=true;
+            if(classroom) {
+                scope.classroom=true;
+                scope.scenes=lessons.find(l=>l.entry.id===lesson).manifest.sections.map(s=>({id:s.id,lines:s.steps.length}));
+            }
             // Inline the same pure functions so downloaded file:// pages also work.
             const script=lesson===first?`<script type="module">
-${translateScript([judge,attempt,mount,mergeRecords,recordStore,recordPanel].join('\n'),locale)}
+${translateScript([judge,attempt,mount,mergeRecords,mergePlayback,recordStore,recordPanel].join('\n'),locale)}
 for(const section of document.querySelectorAll('.activities[data-records]')) recordPanel(section);
 </script>`:'';
             return '<section class="activities" data-records="'+escape(JSON.stringify(scope))+'"><h3>'+t('自分で試す')+'</h3>'+cards+'</section>'+script;

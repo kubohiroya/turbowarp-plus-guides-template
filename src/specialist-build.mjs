@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
+import {installPlayback} from './playback.mjs';
+import {loadActivities} from './activity-source.mjs';
 // The shared SB3 generator for specialist courses. A course passes its own layout choices to dslBuilder.
 import {drawingSize} from './cast-art.mjs';
 import assert from 'node:assert/strict';
@@ -104,6 +106,7 @@ export function dslBuilder(root, {scale, adjustPractice, navigation, dsl = speci
         const {course, lessons: original} = await readCourse(root);
         const translation = locale ? await readLocale(root, locale, original, {draft}) : null;
         const lessons = translation?.lessons ?? original;
+        const recording=process.env.PURA_CLASSROOM==='1'&&!locale?await loadActivities(root,lessons):null;
         const storyRoot = translation?.storyRoot ?? path.join(root, 'story');
         const output = path.join(root, locale ? `docs/${locale}/work` : 'docs/work');
         const appRoot = process.env.KAMISHIBAI_APP_ROOT ? path.resolve(process.env.KAMISHIBAI_APP_ROOT) :
@@ -195,6 +198,7 @@ export function dslBuilder(root, {scale, adjustPractice, navigation, dsl = speci
                 replaceExisting: true, distributionProfile: 'source', embeddedSourceDocuments: true});
             const built = unzipSync(result.bytes), builtProject = JSON.parse(strFromU8(built['project.json']));
             installPopout(builtProject, job.lessons, guides, navigation?.(job.name));
+            if(recording) installPlayback(builtProject,course,job.lessons,recording);
             builtProject.extensionStorage.kubohiroyakamishibai4.components.kubohiroyakamishibairuntime4.application.startup = 'story';
             bindRuntime(builtProject, playback);
             built['project.json'] = strToU8(JSON.stringify(builtProject));

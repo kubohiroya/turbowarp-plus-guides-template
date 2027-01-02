@@ -19,7 +19,7 @@ export async function catalog(roots) {
             const source=await read(entry.source);
             const {variables,scenes}=YAML.parse(source);
             const sections=Object.entries(scenes).map(([id,actions])=>({
-                id,steps:actions.flatMap(action=>{
+                id,title:variables[id+'_title']??id,steps:actions.flatMap(action=>{
                     const speech=action['Pura.say']??action['Moko.say'];
                     return speech?[{id:speech.anchor}]:[];
                 })
@@ -31,7 +31,7 @@ export async function catalog(roots) {
         const units=lessons.map(lesson=>{
             const questions=items.filter(q=>q.lesson===lesson.entry.id);
             return {id:lesson.entry.id,title:lesson.title,revision:revisionOf(course,questions,lesson),
-                scenes:lesson.manifest.sections.map(s=>({id:s.id,lines:s.steps.length})),
+                scenes:lesson.manifest.sections.map(s=>({id:s.id,title:s.title,lines:s.steps.length})),
                 items:questions.map(({id,version,type})=>({id,version,type}))};
         });
         courses.push({id:course.id,title:course.title,version:course.version,units});
