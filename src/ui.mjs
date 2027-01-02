@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {hasJapanese} from './i18n.mjs';
 
 const en = {
+    'この画面で確定した最後の回答を再採点用に含める':'Include final answers from this session for grading',
     '授業提出用に書き出す':'Export for class',
     '会話本文の表示行数（視聴の証明ではありません） ':'Transcript lines displayed (not proof of viewing) ',
     // Projects

@@ -90,6 +90,14 @@ if(command==='check:variable-panel'){
     const course=JSON.parse(await readFile(file,'utf8'));
     course.id=target;
     await writeFile(file,JSON.stringify(course,null,2)+'\n');
+} else if(command==='rubric'){
+    const {rubric}=await import('./src/activity-page.mjs');
+    const {loadActivities}=await import('./src/activity-source.mjs');
+    const {readCourse:readSpecialist}=await import('./src/specialist-dsl.mjs');
+    const {course,lessons}=await (option==='--specialist'?readSpecialist:readCourse)(root);
+    const lesson=lessons.find(l=>l.entry.id===target);
+    if(!lesson) throw Error('Unknown lesson');
+    process.stdout.write(JSON.stringify(rubric(course,lesson,await loadActivities(root,lessons)))+'\n');
 } else if(command==='quiz'){
     const {loadActivities}=await import('./src/activity-source.mjs');
     const {withChoices}=await import('./src/activity-scenes.mjs');

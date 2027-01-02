@@ -78,7 +78,7 @@ function mount(form,q,record,previousHints) {
         output.textContent=({correct:'正解です。',retry:'もう一度考えてみよう。',invalid:''})[result.status]+result.message;
         if(result.status!=='invalid') {
             field.disabled=submit.disabled=true;
-            record(result.status,result.hints);
+            record(result.status,result.hints,value);
         }
     };
 }
@@ -91,6 +91,18 @@ function card(q,t) {
     return head+'<form data-question="'+escape(JSON.stringify({...q,difficulty:t(q.difficulty)}))+'"><fieldset><legend>'+
         t({single:'一つ選ぼう',multiple:'当てはまるものをすべて選ぼう',order:'順番を数字で指定しよう',number:'数値を入力しよう'}[q.type])+
         '</legend></fieldset><noscript><ol>'+fallback+'</ol><details><summary>'+t('解説')+'</summary>'+escape(q.explanation)+'</details></noscript></form></details>';
+}
+
+export function revisionOf(course,questions,lesson) {
+    return createHash('sha256').update(JSON.stringify([course.version,questions,lesson.source])).digest('hex');
+}
+
+export function rubric(course,lesson,items) {
+    const questions=items.filter(q=>q.lesson===lesson.entry.id);
+    const rules=questions.filter(q=>q.type!=='task').map(({id,type,version,answer,tolerance,before,options})=>
+        ({id,type,version,answer,tolerance,before,options:options?.map(o=>o.id)}));
+    if(!rules.length) throw Error('No automatically gradable questions');
+    return {schema:'pura-rubric-v1',course:course.id,lesson:lesson.entry.id,revision:revisionOf(course,questions,lesson),rules};
 }
 
 /** A translated course passes its own items; otherwise they come from story/activities.json. */
@@ -106,8 +118,7 @@ export async function activityPage(root,lessons,course,{locale,items:translated}
             if(!cards&&!classroom) return '';
             const scope={
                 course:course.id, lesson,
-                revision:createHash('sha256').update(JSON.stringify([course.version,questions,
-                    lessons.find(l=>l.entry.id===lesson).source])).digest('hex'),
+                revision:revisionOf(course,questions,lessons.find(l=>l.entry.id===lesson)),
                 items:questions.map(q=>({id:q.id,version:q.version,type:q.type,hints:q.hints?.length??0}))
             };
             if(classroom) scope.classroom=true;

@@ -109,3 +109,13 @@ test('classroom export is opt-in, including lessons without quizzes',async()=>{
         else process.env.PURA_CLASSROOM=old;
     }
 });
+
+test('teacher rubric binds the same revision without self-reported tasks',async()=>{
+    const {rubric}=await import('../src/activity-page.mjs');
+    const course={id:'demo',version:1};
+    const result=rubric(course,lessons[0],[q,task]);
+    const page=await activityPage('.',lessons,course,{items:[q,task]});
+    assert.ok(page.render(q.lesson).includes(result.revision));
+    assert.deepEqual(result.rules.map(r=>r.id),[q.id]);
+    assert.throws(()=>rubric(course,lessons[0],[task]));
+});

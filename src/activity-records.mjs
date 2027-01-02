@@ -101,12 +101,17 @@ export function recordPanel(section) {
     const progress=scope.classroom?add('p',''):null;
     const extraKey=()=>[...key(),'classroom'];
     let reached=new Set();
+    const answers=new Map();
     function saveProgress() {
         if(!slot) return;
         const place=extraKey(), values=[...reached];
         pending=pending.then(()=>store(place,old=>[...new Set([...(old??[]),...values])])).catch(fallback);
     }
     if(scope.classroom) {
+        const consent=add('input','');
+        consent.type='checkbox';
+        const label=add('label','この画面で確定した最後の回答を再採点用に含める');
+        label.prepend(consent);
         const button=add('button','授業提出用に書き出す');
         button.type='button';
         button.onclick=()=>{
@@ -114,7 +119,8 @@ export function recordPanel(section) {
                 transcript:{total:scenes.length,reached:[...reached].sort((a,b)=>a-b)},
                 items:scope.items.map(q=>{
                     const events=data.events.filter(e=>e.activity===q.id);
-                    return {id:q.id,version:q.version,type:q.type,viewed:events.some(e=>e.kind==='view'),
+                    return {id:q.id,version:q.version,type:q.type,
+                        ...(consent.checked&&answers.has(q.id)?{answer:answers.get(q.id)}:{}),viewed:events.some(e=>e.kind==='view'),
                         practice:events.some(e=>e.kind==='practice'),
                         attempts:events.filter(e=>['retry','correct'].includes(e.kind)).map(e=>e.kind),
                         hints:events.reduce((n,e)=>Math.max(n,e.hints),0)};
@@ -173,6 +179,9 @@ export function recordPanel(section) {
         show();
     }
     function mountCards() {
+        answers.clear();
+        const consent=controls.querySelector('input[type=checkbox]');
+        if(consent) consent.checked=false;
         for(const [i,q] of scope.items.entries()) {
             const card=originals[i].cloneNode(true);
             cards[i].replaceWith(card);
@@ -184,7 +193,10 @@ export function recordPanel(section) {
             const form=card.querySelector('form');
             if(form) {
                 const count=data.events.reduce((n,e)=>e.activity===q.id?Math.max(n,e.hints):n,0);
-                mount(form,JSON.parse(form.dataset.question),(kind,n)=>log(q,kind,n),count);
+                mount(form,JSON.parse(form.dataset.question),(kind,n,answer)=>{
+                    if(scope.classroom&&answer!==undefined) answers.set(q.id,answer);
+                    log(q,kind,n);
+                },count);
             } else {
                 const mark=document.createElement('button');
                 mark.type='button';
