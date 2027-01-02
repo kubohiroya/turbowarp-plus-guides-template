@@ -93,3 +93,39 @@ test('records are additive, deduplicated and reject cross-version and private fi
     for(const patch of [{activity:'other'},{version:2},{kind:'teacher'},{answer:'text'},{hints:3},{at:13}])
         assert.throws(()=>mergeRecords(scope,result,{...incoming,events:[{...row,...patch}]}));
 });
+
+test('classroom export is opt-in, including lessons without quizzes',async()=>{
+    const old=process.env.PURA_CLASSROOM;
+    try {
+        delete process.env.PURA_CLASSROOM;
+        const render=async()=> (await activityPage('.',lessons,{id:'demo',version:1},{items:[]})).render(q.lesson);
+        assert.equal(await render(),'');
+        process.env.PURA_CLASSROOM='1';
+        assert.match(await render(),/pura-classroom-v1/);
+        const english=await activityPage('.',lessons,{id:'demo',version:1},{locale:'en',items:[]});
+        assert.match(english.render(q.lesson),/Export for class/);
+    } finally {
+        if(old===undefined) delete process.env.PURA_CLASSROOM;
+        else process.env.PURA_CLASSROOM=old;
+    }
+});
+
+test('teacher rubric binds the same revision without self-reported tasks',async()=>{
+    const {rubric}=await import('../src/activity-page.mjs');
+    const course={id:'demo',version:1};
+    const result=rubric(course,lessons[0],[q,task]);
+    const page=await activityPage('.',lessons,course,{items:[q,task]});
+    assert.ok(page.render(q.lesson).includes(result.revision));
+    assert.deepEqual(result.rules.map(r=>r.id),[q.id]);
+    assert.throws(()=>rubric(course,lessons[0],[task]));
+});
+
+test('public catalog keeps lesson order and excludes answers', async()=>{
+    const {catalog}=await import('../src/catalog.mjs');
+    const root=join(import.meta.dirname,'../starter');
+    const result=await catalog([root]);
+    assert.equal(result.courses[0].units[0].id,'race');
+    assert.ok(result.courses[0].units[0].scenes[0].lines>0);
+    assert.doesNotMatch(JSON.stringify(result),/"answer"|"before"|"tolerance"/);
+    await assert.rejects(catalog([root,root]),/Duplicate course/);
+});

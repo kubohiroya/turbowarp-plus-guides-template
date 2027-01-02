@@ -4,7 +4,7 @@ import {loadActivities,source} from './activity-source.mjs';
 
 import {createHash} from 'node:crypto';
 import {translateScript,translator} from './ui.mjs';
-import {mergeRecords,recordStore,recordPanel} from './activity-records.mjs';
+import {mergeRecords,mergePlayback,recordStore,recordPanel} from './activity-records.mjs';
 
 function mount(form,q,record,previousHints) {
     const state=attempt(q);
@@ -78,7 +78,7 @@ function mount(form,q,record,previousHints) {
         output.textContent=({correct:'正解です。',retry:'もう一度考えてみよう。',invalid:''})[result.status]+result.message;
         if(result.status!=='invalid') {
             field.disabled=submit.disabled=true;
-            record(result.status,result.hints);
+            record(result.status,result.hints,value);
         }
     };
 }
@@ -93,25 +93,41 @@ function card(q,t) {
         '</legend></fieldset><noscript><ol>'+fallback+'</ol><details><summary>'+t('解説')+'</summary>'+escape(q.explanation)+'</details></noscript></form></details>';
 }
 
+export function revisionOf(course,questions,lesson) {
+    return createHash('sha256').update(JSON.stringify([course.version,questions,lesson.source])).digest('hex');
+}
+
+export function rubric(course,lesson,items) {
+    const questions=items.filter(q=>q.lesson===lesson.entry.id);
+    const rules=questions.filter(q=>q.type!=='task').map(({id,type,version,answer,tolerance,before,options})=>
+        ({id,type,version,answer,tolerance,before,options:options?.map(o=>o.id)}));
+    if(!rules.length) throw Error('No automatically gradable questions');
+    return {schema:'pura-rubric-v1',course:course.id,lesson:lesson.entry.id,revision:revisionOf(course,questions,lesson),rules};
+}
+
 /** A translated course passes its own items; otherwise they come from story/activities.json. */
 export async function activityPage(root,lessons,course,{locale,items:translated}={}) {
     const items=translated??await loadActivities(root,lessons), t=translator(locale);
-    const first=items[0]?.lesson;
+    const classroom=process.env.PURA_CLASSROOM==='1';
+    const first=classroom?lessons[0]?.entry.id:items[0]?.lesson;
     return {
         sources:items.length?[source]:[],
         render(lesson) {
             const questions=items.filter(q=>q.lesson===lesson);
             const cards=questions.map(q=>card(q,t)).join('');
-            if(!cards) return '';
+            if(!cards&&!classroom) return '';
             const scope={
                 course:course.id, lesson,
-                revision:createHash('sha256').update(JSON.stringify([course.version,questions,
-                    lessons.find(l=>l.entry.id===lesson).source])).digest('hex'),
+                revision:revisionOf(course,questions,lessons.find(l=>l.entry.id===lesson)),
                 items:questions.map(q=>({id:q.id,version:q.version,type:q.type,hints:q.hints?.length??0}))
             };
+            if(classroom) {
+                scope.classroom=true;
+                scope.scenes=lessons.find(l=>l.entry.id===lesson).manifest.sections.map(s=>({id:s.id,lines:s.steps.length}));
+            }
             // Inline the same pure functions so downloaded file:// pages also work.
             const script=lesson===first?`<script type="module">
-${translateScript([judge,attempt,mount,mergeRecords,recordStore,recordPanel].join('\n'),locale)}
+${translateScript([judge,attempt,mount,mergeRecords,mergePlayback,recordStore,recordPanel].join('\n'),locale)}
 for(const section of document.querySelectorAll('.activities[data-records]')) recordPanel(section);
 </script>`:'';
             return '<section class="activities" data-records="'+escape(JSON.stringify(scope))+'"><h3>'+t('自分で試す')+'</h3>'+cards+'</section>'+script;
