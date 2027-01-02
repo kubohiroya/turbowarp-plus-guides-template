@@ -6,14 +6,12 @@ import {copyFile, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import path from 'node:path';
 import YAML from 'yaml';
 import {Catalog, current, localizeCourse} from './i18n.mjs';
-import {pathToFileURL} from 'node:url';
+import {escape, findTerms, lineAnchor, places, targetStyle} from './glossary.mjs';
 
 const sameKeys = (where, actual, expected) =>
     assert.deepEqual(Object.keys(actual).sort(), [...expected].sort(), `${where}: missing or extra translations`);
 
 export async function writeLocalePages(root, {locale, lessons, storyRoot}, original, course) {
-    // The glossary implementation belongs to the course (see glossary.lock.json).
-    const {escape, findTerms, lineAnchor, places, targetStyle} = await import(pathToFileURL(path.join(root, 'scripts/glossary.ts')).href);
     const words = YAML.parse(await readFile(path.join(root, 'story/locales', locale, 'course.yml'), 'utf8'), {uniqueKeys: true});
     const {title, summary} = await localizeCourse(root, locale, course);
     sameKeys(`${locale}: units`, words.units, original.map(l => l.entry.id));
