@@ -90,6 +90,9 @@ if(command==='check:variable-panel'){
     const course=JSON.parse(await readFile(file,'utf8'));
     course.id=target;
     await writeFile(file,JSON.stringify(course,null,2)+'\n');
+} else if(command==='catalog'){
+    const {catalog}=await import('./src/catalog.mjs');
+    process.stdout.write(JSON.stringify(await catalog(target?process.argv.slice(3):[root]),null,2)+'\n');
 } else if(command==='rubric'){
     const {rubric}=await import('./src/activity-page.mjs');
     const {loadActivities}=await import('./src/activity-source.mjs');

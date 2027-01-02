@@ -119,3 +119,13 @@ test('teacher rubric binds the same revision without self-reported tasks',async(
     assert.deepEqual(result.rules.map(r=>r.id),[q.id]);
     assert.throws(()=>rubric(course,lessons[0],[task]));
 });
+
+test('public catalog keeps lesson order and excludes answers', async()=>{
+    const {catalog}=await import('../src/catalog.mjs');
+    const root=join(import.meta.dirname,'../starter');
+    const result=await catalog([root]);
+    assert.equal(result.courses[0].units[0].id,'race');
+    assert.ok(result.courses[0].units[0].scenes[0].lines>0);
+    assert.doesNotMatch(JSON.stringify(result),/"answer"|"before"|"tolerance"/);
+    await assert.rejects(catalog([root,root]),/Duplicate course/);
+});
