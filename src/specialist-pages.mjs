@@ -1,6 +1,6 @@
 import {activityPage} from './activity-page.mjs';
 // SPDX-License-Identifier: MPL-2.0
-import { pathToFileURL } from 'node:url';
+import { buildGlossary } from './specialist-glossary.mjs';
 import { addGuideNavigation } from './specialist-navigation.mjs';
 import { readFile, writeFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
@@ -72,18 +72,13 @@ export async function buildLessonPages(root, course, lessons) {
     }
 }
 export async function recordTalkBuild(root, course, lessons) {
-    await import(pathToFileURL(path.join(root, 'scripts', 'sync-glossary.mjs')).href);
-    const { glossaryFiles } = await import(pathToFileURL(path.join(root, 'scripts', 'load-specialist.mjs')).href);
+    const glossaryFiles = buildGlossary(root, course, lessons);
+    const { version: template } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
     await addGuideNavigation(root, course.id);
     const output = path.join(root, 'docs/talk-lessons');
     const sha = (bytes)=>createHash('sha256').update(bytes).digest('hex');
     const sources = [
-        'glossary.lock.json',
         'story/terms.tsv',
-        'scripts/glossary.ts',
-        'scripts/load-specialist.mjs',
-        'scripts/specialist-glossary.mjs',
-        'scripts/sync-glossary.mjs',
         'story/assessment-checks.json',
         ...(await activityPage(root,lessons,course)).sources,
         'scripts/guide-navigation.mjs',
@@ -141,6 +136,7 @@ export async function recordTalkBuild(root, course, lessons) {
         issue: 'kubohiroya/turbowarp-plus-guides-editor#5',
         course: course.id,
         lessons: lessons.length,
+        template,
         sources: Object.fromEntries(await Promise.all(sources.map(async (file)=>[
                 file,
                 sha(await readFile(path.join(root, file)))

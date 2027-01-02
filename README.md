@@ -114,8 +114,9 @@ npm run check:chapter-scroll
 export {readCourse, combineCourse} from '@kubohiroya/turbowarp-plus-guides-template/src/specialist-dsl.mjs';
 ```
 
-- 専門講座の共通形式では specialist-dsl、specialist-assets、specialist-pages が単元の読込・素材・ページ生成を担当します。用語集生成は講座の scripts/ を参照します。
+- 専門講座の共通形式では specialist-dsl、specialist-assets、specialist-pages が単元の読込・素材・ページ生成を担当します。用語索引も `story/terms.tsv` から specialist-pages が生成し、`pura-guides check:glossary` が生成済みのページと照合します。
 - 入門、Git、バイブコーディング、紙芝居制作など独自の単元形式や演習を持つ講座では、アプリ準備・図版表示・上位目次など互換性のある部分のみを利用します。台本ページにも目次を付ける場合は includeScripts、実 AI 実習への対応には realAI を有効にします。
+- 用語の照合、初出検査、索引と台本ページの生成は `src/glossary.mjs` が全講座の正本です。0.14.0 以降、講座の `scripts/` に `glossary.ts`、`specialist-glossary.mjs`、`load-specialist.mjs`、`sync-glossary.mjs` と `glossary.lock.json` は要りません。使った版は `build-manifest.json` の `template` に残ります。
 - 依存先をコミットと lockfile で固定し、更新時には講座ごとに再生成し、作品、用語、図版、リンクとビルド記録の差分を確認します。
 
 ## 英語版を作る（専門講座）
@@ -142,7 +143,7 @@ export const {buildDslLessons, buildAll, main} = dslBuilder(root, {scale: combin
 - `navigation(name)`：任意。会話の下に出す次の単元へのリンクです。
 - `dsl`：任意。講座独自の `readCourse` と `combineCourse` です。
 
-`buildAll()` は日本語版に続けて `docs/en/` に目次、用語索引、図、SB3を作ります。通し版は全単元の訳がそろうと作ります。用語索引は講座の `scripts/glossary.ts` を使います。
+`buildAll()` は日本語版に続けて `docs/en/` に目次、用語索引、図、SB3を作ります。通し版は全単元の訳がそろうと作ります。用語索引も `src/glossary.mjs` で作ります。
 
 1. `node scripts/build-dsl-lessons.ts --locale=en --draft` で、図が日本語のままの仮の作品を作ります。
 2. `pura-guides figures:blocks --locale=en` で英語のブロック図を描きます。結果の図を描くスクリプトでは、`src/i18n.mjs` の `localizeResult` で定義を訳せます。

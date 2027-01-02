@@ -35,6 +35,11 @@ if(command==='check:variable-panel'){
 } else if(command==='check:locales'){
     const {checkLocales}=await import('./src/locale-check.mjs');
     for(const {locale,projects,pages} of await checkLocales(root)) console.log(`PASS ${locale}: ${projects} projects, ${pages} pages`);
+} else if(command==='check:glossary'){
+    const {readCourse:readSpecialist}=await import('./src/specialist-dsl.mjs');
+    const {buildGlossary}=await import('./src/specialist-glossary.mjs');
+    const {course,lessons}=await readSpecialist(root);
+    buildGlossary(root,course,lessons,true);
 } else if(command==='inspector'){
     if(!['ja','en'].includes(option)) throw Error('inspector <new-course-id> ja|en');
     execFileSync(process.execPath,[fileURLToPath(import.meta.url),'init',target||'']);
@@ -93,4 +98,4 @@ if(command==='check:variable-panel'){
     const {readLocales}=await import('./src/i18n.mjs');
     const {buildLocale}=await import('./src/locale-course.mjs');
     for(const locale of await readLocales(root)) await buildLocale(root,locale,{course,lessons});
-} else throw Error('Use init, inspector, quiz, prepare, build, figures:blocks, check:locales, check:variable-panel or check:chapter-scroll');
+} else throw Error('Use init, inspector, quiz, prepare, build, figures:blocks, check:glossary, check:locales, check:variable-panel or check:chapter-scroll');
